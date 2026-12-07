@@ -1,0 +1,11 @@
+// Dependency rules enforced by @nx/enforce-module-boundaries.
+// Generated from blueprint.json; regenerate rather than editing by hand.
+export const depConstraints = [
+<% for (const scope of scopes) { %>  {
+    sourceTag: 'scope:<%= scope %>',
+    onlyDependOnLibsWithTags: [<%- scope === 'shared' ? "'scope:shared'" : `'scope:${scope}', 'scope:shared'` %>],
+  },
+<% } %>  { sourceTag: 'type:app', onlyDependOnLibsWithTags: ['type:lib', 'type:ui'] },
+  { sourceTag: 'type:ui', onlyDependOnLibsWithTags: ['type:ui', 'type:lib'] },
+  { sourceTag: 'type:lib', onlyDependOnLibsWithTags: ['type:lib'] },
+];

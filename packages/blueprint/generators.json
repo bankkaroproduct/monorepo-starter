@@ -1,0 +1,9 @@
+{
+  "generators": {
+    "preset": {
+      "factory": "./dist/generators/preset/generator",
+      "schema": "./dist/generators/preset/schema.json",
+      "description": "Scaffold a workspace to the company standard from a set of answers"
+    }
+  }
+}

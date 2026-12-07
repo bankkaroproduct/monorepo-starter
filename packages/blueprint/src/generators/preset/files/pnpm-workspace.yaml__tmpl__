@@ -1,0 +1,8 @@
+packages:
+  - 'apps/*'
+  - 'libs/platform/*'
+  - 'packages/*'
+<% if (hasMobile) { %>
+publicHoistPattern:
+  - '*react-native*'
+<% } %>

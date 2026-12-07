@@ -1,0 +1,53 @@
+# <%= name %>
+
+Scaffolded from the company blueprint. `blueprint.json` records what this project selected; read it before adding anything.
+
+## Layout
+
+- `apps/` — deployable applications.
+- `libs/platform/*` — server-only infrastructure (config, database, redis, queue).
+- `packages/*` — portable code shared across apps.
+
+## Rules
+
+- Create and remove projects only with Nx generators, and record the command in `docs/development/scaffold-commands.md`.
+- Check `npm view <package>` before adding a dependency, and use the latest stable version.
+- Respect the module boundaries in `eslint.boundaries.mjs`.
+- Delete dead code instead of deprecating it.
+- Never read or print the contents of `.env` files.
+<% if (apps.api) { %>
+## API
+
+- Thin controllers: controller → service → repository.
+- Request DTOs use class-validator. Zod validates env, queue payloads, external responses and shared schemas.
+- Authentication is project-specific and is not provided by the blueprint.
+- Logging is `nestjs-pino`; errors go to Sentry.
+<% } %><% if (database !== 'none') { %>
+## Database
+
+- <%= postgres ? 'PostgreSQL' : 'SQLite (single writer: one API process per database file)' %> through TypeORM.
+- Schema changes are TypeORM migrations only, created and run through the Nx migration targets. `synchronize` is never enabled.
+- Follow expand → backfill → contract, and never edit a migration that has shipped.
+<% } %><% if (jobs !== 'none') { %>
+## Background jobs
+
+- BullMQ on Redis; processors run <%= jobs === 'worker' ? 'in `apps/worker`' : 'inside `apps/api`' %>.
+- Scheduled work uses `queue.upsertJobScheduler`, not timers.
+- Jobs are idempotent and retry-safe; validate payloads with Zod.
+<% } %><% if (apps.api && (hasWeb || hasMobile)) { %>
+## API contract
+
+- Change DTOs, then run the OpenAPI export and the Orval generation, and commit the result.
+- Never edit generated client code or hand-write API types, query hooks or query keys.
+<% } %><% if (hasWeb) { %>
+## Web
+
+- Tailwind is CSS-first; there is no `tailwind.config` file.
+- UI and icons come only from the design system.
+<% } %><% if (hasMobile) { %>
+## Mobile
+
+- Bare React Native. `ios/` and `android/` are committed; no `expo prebuild`, no Expo Router.
+- `expo` and `expo-updates` are the only Expo packages; adding another is an explicit decision.
+- Never commit `google-services.json`, keystores or provisioning profiles.
+<% } %>

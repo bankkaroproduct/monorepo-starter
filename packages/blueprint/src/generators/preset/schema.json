@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintPreset",
+  "title": "Scaffold a workspace to the company standard",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Project name in kebab-case.",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "What is the project called?"
+    },
+    "marketing": {
+      "type": "boolean",
+      "description": "Public, search-indexed website (Next.js).",
+      "default": false,
+      "x-prompt": "Does it need a public, search-indexed website?"
+    },
+    "platform": {
+      "type": "boolean",
+      "description": "Logged-in web product for customers or partners (React).",
+      "default": false,
+      "x-prompt": "Does it need a logged-in web product for customers or partners?"
+    },
+    "admin": {
+      "type": "boolean",
+      "description": "Internal admin panel (React).",
+      "default": false,
+      "x-prompt": "Does it need an internal admin panel?"
+    },
+    "mobile": {
+      "type": "string",
+      "description": "Mobile app platforms (bare React Native).",
+      "enum": ["none", "android", "android+ios"],
+      "default": "none",
+      "x-prompt": {
+        "message": "Does it need a mobile app?",
+        "type": "list",
+        "items": [
+          { "value": "none", "label": "No mobile app" },
+          { "value": "android", "label": "Android only" },
+          { "value": "android+ios", "label": "Android and iOS" }
+        ]
+      }
+    },
+    "api": {
+      "type": "boolean",
+      "description": "Backend API (NestJS). Forced on by a platform app, admin panel, mobile app or jobs."
+    },
+    "database": {
+      "type": "string",
+      "description": "Database. Defaults to postgres when there is an API.",
+      "enum": ["postgres", "sqlite", "none"],
+      "x-prompt": {
+        "message": "Which database?",
+        "type": "list",
+        "items": [
+          {
+            "value": "postgres",
+            "label": "PostgreSQL (default for product data)"
+          },
+          {
+            "value": "sqlite",
+            "label": "SQLite (lightweight, single API instance)"
+          },
+          { "value": "none", "label": "No database" }
+        ]
+      }
+    },
+    "jobs": {
+      "type": "string",
+      "description": "Background and scheduled jobs (BullMQ).",
+      "enum": ["none", "in-process", "worker"],
+      "default": "none",
+      "x-prompt": {
+        "message": "Any slow, scheduled or retryable work?",
+        "type": "list",
+        "items": [
+          { "value": "none", "label": "None" },
+          {
+            "value": "in-process",
+            "label": "A few light jobs, run inside the API"
+          },
+          {
+            "value": "worker",
+            "label": "Heavy or long jobs, separate worker app"
+          }
+        ]
+      }
+    },
+    "redis": {
+      "type": "boolean",
+      "description": "Redis for caching and rate limiting. Forced on by jobs."
+    },
+    "storage": {
+      "type": "boolean",
+      "description": "S3 file storage.",
+      "default": false,
+      "x-prompt": "Does it store uploaded files?"
+    }
+  },
+  "required": ["name"]
+}

@@ -49,6 +49,13 @@
     ]
   },
   "dependencies": {
+    "@nx/devkit": "24.1.0",
     "tslib": "^2.3.0"
-  }
+  },
+  "generators": "./generators.json",
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo",
+    "generators.json"
+  ]
 }

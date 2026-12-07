@@ -1,0 +1,30 @@
+# Local data stores only. Deployed environments do not use Docker.
+services:
+<% if (postgres) { %>  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-<%= name %>}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-<%= name %>}
+      POSTGRES_DB: ${POSTGRES_DB:-<%= name %>}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+<% } %><% if (redis) { %>  redis:
+    image: redis:8-alpine
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+<% } %><% if (postgres) { %>
+volumes:
+  postgres-data:
+<% } %>
