@@ -51,6 +51,12 @@ export const mobileVersions: Record<string, string> = {
   'metro-config': '0.88.1',
   'metro-resolver': '0.88.1',
   'babel-preset-expo': '~58.0.28',
+  // `nativewind/babel` names this plugin without depending on it in a way pnpm
+  // exposes to the app, so the app declares it. Without it the bundle step
+  // inside Gradle and Xcode fails, while `pnpm exec` and `nx` happen to pass.
+  // The 7.x line (dist-tag `latest-7`): Expo SDK 58 runs Babel 7; npm latest
+  // is 8.1.5 for Babel 8.
+  '@babel/plugin-transform-react-jsx': '7.29.17',
   '@testing-library/react-native': '14.1.1',
   // Peer of @testing-library/react-native 14 (replaces react-test-renderer).
   'test-renderer': '1.3.2',

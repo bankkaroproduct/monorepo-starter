@@ -105,6 +105,7 @@ const APP_DEPENDENCIES = [
   'react-native-worklets',
 ];
 const APP_DEV_DEPENDENCIES = [
+  '@babel/plugin-transform-react-jsx',
   '@react-native/jest-preset',
   '@testing-library/react-native',
   '@types/react',
