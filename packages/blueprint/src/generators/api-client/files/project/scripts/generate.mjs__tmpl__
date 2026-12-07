@@ -1,0 +1,114 @@
+// Regenerates the API client, or checks that the committed copy is current.
+//
+//   pnpm api-client:generate   write openapi.json (when the API can export it) and src/generated
+//   pnpm api-client:check      fail if either differs from what a fresh run produces (CI runs this)
+//
+// Step 1: when the workspace has an `openapi:export` script, the API writes its OpenAPI
+//         document to packages/api-client/openapi.json.
+// Step 2: Orval (orval.config.ts at the workspace root) turns that document into React Query hooks.
+//
+// `--check` runs the same two steps, compares the result with what was on disk, puts the
+// original files back and exits 1 when they differ.
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const workspaceRoot = join(packageRoot, '..', '..');
+const specFile = join(packageRoot, 'openapi.json');
+const generatedDir = join(packageRoot, 'src', 'generated');
+const check = process.argv.includes('--check');
+
+function fail(message) {
+  console.error(`api-client: ${message}`);
+  process.exit(1);
+}
+
+function run(command, args) {
+  const result = spawnSync(command, args, {
+    cwd: workspaceRoot,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+  if (result.status !== 0) {
+    fail(`\`${command} ${args.join(' ')}\` failed.`);
+  }
+}
+
+/** The contract as it is on disk: workspace-relative path -> file content. */
+function snapshot() {
+  const files = new Map();
+  if (existsSync(specFile)) {
+    files.set(relative(workspaceRoot, specFile), readFileSync(specFile, 'utf8'));
+  }
+  if (existsSync(generatedDir)) {
+    const entries = readdirSync(generatedDir, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const file = join(entry.parentPath, entry.name);
+      files.set(relative(workspaceRoot, file), readFileSync(file, 'utf8'));
+    }
+  }
+  return files;
+}
+
+function restore(files) {
+  rmSync(generatedDir, { recursive: true, force: true });
+  for (const [file, content] of files) {
+    const target = join(workspaceRoot, file);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+}
+
+function generate() {
+  const { scripts = {} } = JSON.parse(
+    readFileSync(join(workspaceRoot, 'package.json'), 'utf8'),
+  );
+  if (scripts['openapi:export']) {
+    run('pnpm', ['run', 'openapi:export']);
+  }
+  if (!existsSync(specFile)) {
+    fail(`${relative(workspaceRoot, specFile)} is missing.`);
+  }
+  run('pnpm', ['exec', 'orval', '--config', 'orval.config.ts']);
+}
+
+if (!check) {
+  generate();
+  process.exit(0);
+}
+
+const committed = snapshot();
+let fresh;
+try {
+  generate();
+  fresh = snapshot();
+} finally {
+  restore(committed);
+}
+
+const stale = [...new Set([...committed.keys(), ...fresh.keys()])]
+  .filter((file) => committed.get(file) !== fresh.get(file))
+  .map((file) => file.split(sep).join('/'))
+  .sort();
+
+if (stale.length > 0) {
+  console.error(
+    'api-client: the committed client does not match the API. Out of date:',
+  );
+  for (const file of stale) console.error(`  - ${file}`);
+  fail('run `pnpm api-client:generate` and commit the result.');
+}
+console.log('api-client: the committed client is up to date.');

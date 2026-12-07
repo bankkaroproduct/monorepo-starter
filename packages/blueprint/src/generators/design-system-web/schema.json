@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintDesignSystemWeb",
+  "title": "Generate packages/design-system/web (empty design system)",
+  "description": "Reads blueprint.json. Creates the project's own web design system: Tailwind theme tokens, a cn() helper and Storybook. No components.",
+  "type": "object",
+  "properties": {
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the generated files.",
+      "default": false
+    }
+  },
+  "required": []
+}

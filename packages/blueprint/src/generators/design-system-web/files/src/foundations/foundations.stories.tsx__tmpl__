@@ -1,0 +1,68 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+
+// The tokens defined in ../styles/theme.css. Add a row here when a token is added.
+const colors = [
+  { token: '--color-background', className: 'bg-background' },
+  { token: '--color-foreground', className: 'bg-foreground' },
+  { token: '--color-muted', className: 'bg-muted' },
+  { token: '--color-muted-foreground', className: 'bg-muted-foreground' },
+  { token: '--color-border', className: 'bg-border' },
+  { token: '--color-primary', className: 'bg-primary' },
+  { token: '--color-primary-foreground', className: 'bg-primary-foreground' },
+  { token: '--color-success', className: 'bg-success' },
+  { token: '--color-warning', className: 'bg-warning' },
+  { token: '--color-danger', className: 'bg-danger' },
+];
+
+const radii = [
+  { token: '--radius-sm', className: 'rounded-sm' },
+  { token: '--radius-md', className: 'rounded-md' },
+  { token: '--radius-lg', className: 'rounded-lg' },
+];
+
+function Tokens() {
+  return (
+    <div className="flex flex-col gap-10 font-sans text-foreground">
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Colours</h2>
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          {colors.map(({ token, className }) => (
+            <li key={token} className="flex flex-col gap-2">
+              <div
+                className={`h-16 rounded-md border border-border ${className}`}
+              />
+              <code className="text-xs text-muted-foreground">{token}</code>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Radius</h2>
+        <ul className="flex gap-4">
+          {radii.map(({ token, className }) => (
+            <li key={token} className="flex flex-col gap-2">
+              <div className={`size-16 bg-primary ${className}`} />
+              <code className="text-xs text-muted-foreground">{token}</code>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Typeface</h2>
+        <p className="text-2xl">The quick brown fox jumps over the lazy dog.</p>
+        <code className="text-xs text-muted-foreground">--font-sans</code>
+      </section>
+    </div>
+  );
+}
+
+const meta: Meta<typeof Tokens> = {
+  title: 'Foundations/Tokens',
+  component: Tokens,
+};
+
+export default meta;
+
+export const Default: StoryObj<typeof Tokens> = {};

@@ -1,0 +1,12 @@
+export function HomePage() {
+  return (
+    <section className="flex max-w-2xl flex-col gap-3">
+      <h1 className="text-2xl font-semibold"><%= title %></h1>
+      <p className="text-muted-foreground">
+        This is the starting point of the <%= appName %> app. Replace this page, add
+        routes in <code>src/app/router.tsx</code> and build components in the
+        design system.
+      </p>
+    </section>
+  );
+}

@@ -1,0 +1,6 @@
+/* Tailwind and the theme tokens come from the design system; do not import
+   tailwindcss here. Tokens are added in packages/design-system/web/src/styles/theme.css. */
+@import '<%= designSystem %>/styles.css';
+
+/* Scan this app's own files for class names. */
+@source '../';

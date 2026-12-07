@@ -1,0 +1,30 @@
+# Marketing site (`apps/marketing`)
+
+The public, search-indexed site: Next.js with the App Router.
+
+| Concern  | How                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Routing  | App Router (`src/app`)                                                                                |
+| SEO      | Metadata API in `src/app/layout.tsx`, `src/app/sitemap.ts`, `src/app/robots.ts`; values in `src/lib/site.ts` |
+| Styling  | Tailwind, configured in CSS, through `@tailwindcss/postcss`. `src/app/globals.css` imports the design system's stylesheet |
+| UI       | Components and icons come from `<%= designSystem %>` only                                             |
+<% if (hasApi) { %>| API      | TanStack Query through the hooks generated in `<%= apiClient %>` (`src/app/providers.tsx`)             |
+<% } %>| Errors   | Sentry in the browser, when `NEXT_PUBLIC_SENTRY_DSN` is set (`src/instrumentation-client.ts`)          |
+| Tests    | Vitest, jsdom, Testing Library (`specs/`)                                                             |
+
+## Run
+
+```sh
+pnpm nx dev marketing     # http://localhost:<%= port %>
+pnpm nx test marketing
+pnpm nx build marketing
+pnpm nx start marketing   # serves the production build
+```
+
+Copy `.env.example` to `.env.local` to change the defaults. Set `NEXT_PUBLIC_SITE_URL` to the public address when the site is deployed: canonical links, the sitemap and robots.txt are built from it.
+
+## Notes
+
+- The design system is read as TypeScript source through the alias in `next.config.js`, so component edits show up without a build.
+<% if (hasApi) { %>- `<%= apiClient %>` is read from its built output (`dist`). `pnpm nx dev marketing` and `pnpm nx build marketing` build it first; after `pnpm api-client:generate`, restart the dev server.
+<% } %>- Sentry is initialised in the browser only. Server-side reporting and source map upload (`withSentryConfig`) depend on where the site is hosted, which is not decided yet.

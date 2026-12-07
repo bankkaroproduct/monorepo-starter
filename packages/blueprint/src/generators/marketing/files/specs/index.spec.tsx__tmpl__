@@ -1,0 +1,19 @@
+import { render, screen } from '@testing-library/react';
+import Page from '../src/app/page';
+<% if (hasApi) { %>import { Providers } from '../src/app/providers';
+<% } %>import { siteName } from '../src/lib/site';
+
+describe('home page', () => {
+  it('renders the site name as the page heading', () => {
+<% if (hasApi) { %>    render(
+      <Providers>
+        <Page />
+      </Providers>,
+    );
+<% } else { %>    render(<Page />);
+<% } %>
+    expect(
+      screen.getByRole('heading', { level: 1, name: siteName }),
+    ).toBeTruthy();
+  });
+});

@@ -1,0 +1,14 @@
+import type { MetadataRoute } from 'next';
+import { siteUrl } from '../lib/site';
+
+// Served at /sitemap.xml. Add a row for every public page; build the list from data
+// when pages come from a CMS or the API.
+const paths = ['/'];
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return paths.map((path) => ({
+    url: `${siteUrl}${path}`,
+    changeFrequency: 'weekly',
+    priority: path === '/' ? 1 : 0.7,
+  }));
+}

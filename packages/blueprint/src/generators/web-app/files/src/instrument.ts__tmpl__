@@ -1,0 +1,12 @@
+import * as Sentry from '@sentry/react';
+
+// Sentry reports errors only when a DSN is set (VITE_SENTRY_DSN). Without one, for
+// example in local development, nothing is initialised and nothing is sent.
+const dsn = import.meta.env.VITE_SENTRY_DSN;
+
+if (dsn) {
+  Sentry.init({
+    dsn,
+    environment: import.meta.env.MODE,
+  });
+}

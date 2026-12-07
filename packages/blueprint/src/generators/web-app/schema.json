@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintWebApp",
+  "title": "Generate a React single-page app (apps/platform or apps/admin)",
+  "description": "Reads blueprint.json. Creates a Vite React app with react-router, TanStack Query, Tailwind and the project's design system. Run design-system-web (and api-client, when there is an API) first.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Which app to create.",
+      "enum": ["platform", "admin"],
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": {
+        "message": "Which web app?",
+        "type": "list",
+        "items": [
+          { "value": "platform", "label": "platform (logged-in product)" },
+          { "value": "admin", "label": "admin (internal admin panel)" }
+        ]
+      }
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the generated files.",
+      "default": false
+    }
+  },
+  "required": ["name"]
+}

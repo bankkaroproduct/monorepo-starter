@@ -1,0 +1,27 @@
+// Error reporting starts first, so it sees failures in everything imported after it.
+import './instrument';
+
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createBrowserRouter } from 'react-router';
+<% if (hasApi) { %>import { configureApiClient } from '<%= apiClient %>';
+<% } %>import { createQueryClient } from './app/query-client';
+import { routes } from './app/router';
+<% if (hasApi) { %>
+// Authentication is not part of the scaffold. When the project adds it, pass
+// `getToken` and `onUnauthorized` here.
+configureApiClient({
+  baseUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000',
+});
+<% } %>
+const queryClient = createQueryClient();
+const router = createBrowserRouter(routes);
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

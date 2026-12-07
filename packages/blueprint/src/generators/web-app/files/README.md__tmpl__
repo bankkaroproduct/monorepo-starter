@@ -1,0 +1,29 @@
+# <%= title %> (`apps/<%= appName %>`)
+
+A React single-page app built with Vite.
+
+| Concern      | How                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Routing      | `react-router` data router; every page is a lazy route (`src/app/router.tsx`)                |
+| Server state | TanStack Query<% if (hasApi) { %> through the hooks generated in `<%= apiClient %>`<% } %>   |
+| Client state | React state and context                                                                     |
+| Styling      | Tailwind, configured in CSS. `src/styles.css` imports the design system's stylesheet         |
+| UI           | Components and icons come from `<%= designSystem %>` only                                    |
+| Errors       | Sentry, when `VITE_SENTRY_DSN` is set (`src/instrument.ts`)                                  |
+| Tests        | Vitest, jsdom, Testing Library                                                              |
+
+Authentication is not part of the scaffold.
+
+## Run
+
+```sh
+pnpm nx dev <%= appName %>        # http://localhost:<%= ports.dev %>
+pnpm nx test <%= appName %>
+pnpm nx build <%= appName %>
+pnpm nx preview <%= appName %>    # http://localhost:<%= ports.preview %>
+```
+
+Copy `.env.example` to `.env` to change the defaults.
+<% if (hasApi) { %>
+The API must allow this app's origin (`http://localhost:<%= ports.dev %>`) in `CORS_ORIGINS`.
+<% } %>

@@ -1,0 +1,41 @@
+import { NavLink, Outlet } from 'react-router';
+import { cn } from '<%= designSystem %>';
+
+const links = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/status', label: 'Status', end: false },
+];
+
+/**
+ * The frame every page renders in. It is written with plain elements because the design
+ * system starts empty: build the real header and navigation there, then use them here.
+ */
+export function AppLayout() {
+  return (
+    <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
+      <header className="flex items-center justify-between border-b border-border px-6 py-4">
+        <span className="text-base font-semibold"><%= title %></span>
+        <nav aria-label="Main" className="flex gap-1">
+          {links.map(({ to, label, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                cn(
+                  'rounded-md px-3 py-1.5 text-sm text-muted-foreground',
+                  isActive && 'bg-muted text-foreground',
+                )
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+      <main className="flex-1 px-6 py-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

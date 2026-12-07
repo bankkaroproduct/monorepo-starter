@@ -1,0 +1,9 @@
+/** What the site calls itself in metadata, the sitemap and robots.txt. */
+export const siteName = '<%= siteName %>';
+
+export const siteDescription = 'Replace this with one sentence about <%= siteName %>.';
+
+/** The public address of the site, without a trailing slash. Set NEXT_PUBLIC_SITE_URL when deployed. */
+export const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:<%= port %>'
+).replace(/\/+$/, '');
