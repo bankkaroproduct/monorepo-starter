@@ -1,0 +1,54 @@
+{
+  "name": "@monorepo-starter/blueprint",
+  "version": "0.0.1",
+  "private": true,
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "name": "blueprint",
+    "targets": {
+      "build": {
+        "executor": "@nx/js:tsc",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "options": {
+          "outputPath": "packages/blueprint/dist",
+          "main": "packages/blueprint/src/index.ts",
+          "tsConfig": "packages/blueprint/tsconfig.lib.json",
+          "rootDir": "packages/blueprint/src",
+          "generatePackageJson": false,
+          "assets": [
+            {
+              "input": "./packages/blueprint/src",
+              "glob": "**/!(*.ts)",
+              "output": "."
+            },
+            {
+              "input": "./packages/blueprint/src",
+              "glob": "**/*.d.ts",
+              "output": "."
+            }
+          ]
+        }
+      }
+    },
+    "tags": [
+      "scope:tooling",
+      "type:plugin"
+    ]
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  }
+}
