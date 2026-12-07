@@ -1,7 +1,20 @@
-import { formatFiles, generateFiles, writeJson, type Tree } from '@nx/devkit';
+import {
+  formatFiles,
+  generateFiles,
+  runTasksInSerial,
+  writeJson,
+  type GeneratorCallback,
+  type Tree,
+} from '@nx/devkit';
 import * as path from 'path';
-import { resolveManifest, scopesFor, type Manifest } from '../../manifest';
+import {
+  resolveManifest,
+  scopesFor,
+  type Manifest,
+  type ManifestInput,
+} from '../../manifest';
 import { MANIFEST_FILE } from '../../utils/manifest-file';
+import { generateProjects, wireModuleBoundaries } from './projects';
 import type { PresetGeneratorSchema } from './schema';
 
 export { MANIFEST_FILE };
@@ -9,7 +22,19 @@ export { MANIFEST_FILE };
 export async function presetGenerator(
   tree: Tree,
   options: PresetGeneratorSchema,
-): Promise<Manifest> {
+): Promise<GeneratorCallback> {
+  const { skipProjects, ...answers } = options;
+  const manifest = writeBaseline(tree, answers);
+
+  const tasks = skipProjects ? [] : await generateProjects(tree, manifest);
+  wireModuleBoundaries(tree);
+
+  await formatFiles(tree);
+  return runTasksInSerial(...tasks);
+}
+
+/** Resolves the answers and writes the files every project gets. */
+export function writeBaseline(tree: Tree, options: ManifestInput): Manifest {
   const manifest = resolveManifest(options);
   const { apps } = manifest;
 
@@ -29,6 +54,7 @@ export async function presetGenerator(
     postgres: manifest.database === 'postgres',
     sqlite: manifest.database === 'sqlite',
     localStores: manifest.database === 'postgres' || manifest.redis,
+    corsOrigins: devOrigins(manifest).join(','),
     tmpl: '',
   });
 
@@ -44,8 +70,17 @@ export async function presetGenerator(
     tree.delete('.env.example');
   }
 
-  await formatFiles(tree);
   return manifest;
+}
+
+/** Local dev-server origins of the selected web apps, for the API's CORS allow-list. */
+function devOrigins(manifest: Manifest): string[] {
+  const { apps } = manifest;
+  const origins: string[] = [];
+  if (apps.platform) origins.push('http://localhost:4200');
+  if (apps.admin) origins.push('http://localhost:4201');
+  if (apps.marketing) origins.push('http://localhost:4202');
+  return origins;
 }
 
 function ignoreEnvFiles(tree: Tree): void {

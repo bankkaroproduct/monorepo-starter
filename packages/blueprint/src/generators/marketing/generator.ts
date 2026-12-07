@@ -151,6 +151,17 @@ export async function marketingGenerator(
     ['@tailwindcss/postcss'],
   );
 
+  // Next.js rewrites this file on every build, so it is not tracked or formatted.
+  tree.delete(`${MARKETING_ROOT}/next-env.d.ts`);
+  for (const ignoreFile of ['.gitignore', '.prettierignore']) {
+    const current = tree.exists(ignoreFile)
+      ? (tree.read(ignoreFile, 'utf-8') ?? '')
+      : '';
+    if (!current.includes('next-env.d.ts')) {
+      tree.write(ignoreFile, `${current.replace(/\n*$/, '\n')}next-env.d.ts\n`);
+    }
+  }
+
   if (!options.skipFormat) {
     await formatFiles(tree);
   }

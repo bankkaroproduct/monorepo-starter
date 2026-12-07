@@ -12,6 +12,7 @@ describe('preset generator', () => {
 
   it('writes the manifest and baseline files for a full-stack project', async () => {
     await presetGenerator(tree, {
+      skipProjects: true,
       name: 'example',
       platform: true,
       admin: true,
@@ -43,7 +44,11 @@ describe('preset generator', () => {
   });
 
   it('omits backend files for a marketing-only project', async () => {
-    await presetGenerator(tree, { name: 'site', marketing: true });
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'site',
+      marketing: true,
+    });
 
     expect(tree.exists('docker-compose.yml')).toBe(false);
     expect(tree.exists('.env.example')).toBe(false);
@@ -56,9 +61,17 @@ describe('preset generator', () => {
   });
 
   it('keeps the scaffold log and ignores env files when run again', async () => {
-    await presetGenerator(tree, { name: 'site', marketing: true });
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'site',
+      marketing: true,
+    });
     tree.write('docs/development/scaffold-commands.md', 'kept\n');
-    await presetGenerator(tree, { name: 'site', marketing: true });
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'site',
+      marketing: true,
+    });
 
     expect(tree.read('docs/development/scaffold-commands.md', 'utf-8')).toBe(
       'kept\n',
@@ -70,6 +83,7 @@ describe('preset generator', () => {
 
   it('uses a file path instead of a container for SQLite', async () => {
     await presetGenerator(tree, {
+      skipProjects: true,
       name: 'light',
       marketing: true,
       api: true,
