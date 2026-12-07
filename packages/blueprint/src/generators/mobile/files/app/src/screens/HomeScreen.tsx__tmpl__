@@ -1,0 +1,44 @@
+import { <%= apiExampleHook %> } from '<%= scope %>/api-client';
+import { Surface } from '<%= scope %>/design-system-native';
+import { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+
+/**
+ * Example screen: one generated API hook, one design-system component,
+ * NativeWind classes and a Reanimated worklet. Replace it with real screens.
+ */
+export function HomeScreen() {
+  const query = <%= apiExampleHook %>();
+
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: 300 });
+  }, [opacity]);
+  const fadeIn = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  const status = query.isPending
+    ? 'Checking the API…'
+    : query.isError
+      ? 'The API is not reachable.'
+      : 'The API is reachable.';
+
+  return (
+    <View className="flex-1 gap-4 bg-background p-4">
+      <Animated.View style={fadeIn}>
+        <Text className="text-2xl font-semibold text-foreground">
+          {<%- JSON.stringify(displayName) %>}
+        </Text>
+      </Animated.View>
+      <Surface>
+        <Text testID="api-status" className="text-base text-foreground">
+          {status}
+        </Text>
+      </Surface>
+    </View>
+  );
+}

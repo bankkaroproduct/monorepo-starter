@@ -1,0 +1,36 @@
+import * as Sentry from '@sentry/react-native';
+import type { ComponentType } from 'react';
+import { env } from '../config/env';
+
+const enabled = env.sentryDsn !== '';
+
+/** Does nothing when `EXPO_PUBLIC_SENTRY_DSN` is empty. */
+export function initSentry(): void {
+  if (!enabled) return;
+
+  Sentry.init({
+    dsn: env.sentryDsn,
+    sendDefaultPii: false,
+    beforeSend(event) {
+      // Request bodies and credentials never leave the device.
+      if (event.request) {
+        delete event.request.data;
+        delete event.request.cookies;
+        if (event.request.headers) {
+          delete event.request.headers['Authorization'];
+          delete event.request.headers['authorization'];
+          delete event.request.headers['Cookie'];
+          delete event.request.headers['cookie'];
+        }
+      }
+      return event;
+    },
+  });
+}
+
+/** Wraps the root component for error reporting when Sentry is on. */
+export function withSentry<P extends Record<string, unknown>>(
+  component: ComponentType<P>,
+): ComponentType<P> {
+  return enabled ? Sentry.wrap(component) : component;
+}

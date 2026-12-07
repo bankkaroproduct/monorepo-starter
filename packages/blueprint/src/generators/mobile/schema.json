@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintMobile",
+  "title": "Create the bare React Native app",
+  "description": "Creates apps/mobile. Platforms, scope and project name come from blueprint.json; the options below cover only what the manifest does not record.",
+  "type": "object",
+  "properties": {
+    "displayName": {
+      "type": "string",
+      "description": "Name shown under the app icon. Defaults to the project name in title case."
+    },
+    "bundleId": {
+      "type": "string",
+      "description": "Android application id and iOS bundle identifier, lowercase reverse-DNS (for example com.acme.orders). Defaults to a com.example.* placeholder.",
+      "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
+    },
+    "apiExampleHook": {
+      "type": "string",
+      "description": "Generated React Query hook from the API client that the example screen calls.",
+      "default": "useLive",
+      "pattern": "^use[A-Z][A-Za-z0-9]*$"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+import * as Keychain from 'react-native-keychain';
+
+/**
+ * Credentials and tokens: iOS Keychain, Android Keystore.
+ * Each secret is stored under its own service name.
+ */
+const serviceFor = (key: string) => `<%= bundleId %>.${key}`;
+
+export async function setSecret(key: string, value: string): Promise<void> {
+  await Keychain.setGenericPassword(key, value, { service: serviceFor(key) });
+}
+
+export async function getSecret(key: string): Promise<string | null> {
+  const entry = await Keychain.getGenericPassword({ service: serviceFor(key) });
+  return entry ? entry.password : null;
+}
+
+export async function deleteSecret(key: string): Promise<void> {
+  await Keychain.resetGenericPassword({ service: serviceFor(key) });
+}

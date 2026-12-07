@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name"><%= xmlDisplayName %></string>
+    <!-- Sentinel: the runtime version is the fingerprint the Expo Gradle plugin computes at build time. -->
+    <string name="expo_runtime_version">file:fingerprint</string>
+</resources>
