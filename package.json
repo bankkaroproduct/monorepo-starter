@@ -2,10 +2,16 @@
   "name": "@monorepo-starter/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "scaffold": "node tools/scaffold/main.mts",
+    "blueprint:generate": "node tools/scaffold/generate.mts",
+    "e2e:profiles": "node tools/e2e/run-profiles.mts",
+    "update-versions": "node tools/versions/update-versions.mts"
+  },
   "private": true,
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@monorepo-starter/blueprint": "workspace:*",
     "@nx/eslint": "24.1.0",
     "@nx/eslint-plugin": "24.1.0",
     "@nx/js": "24.1.0",

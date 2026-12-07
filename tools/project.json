@@ -1,0 +1,12 @@
+{
+  "name": "tools",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools",
+  "tags": ["scope:tooling", "type:tool"],
+  "implicitDependencies": ["blueprint"],
+  "targets": {
+    "typecheck": { "dependsOn": ["^build"] },
+    "lint": { "dependsOn": ["^build"] }
+  }
+}
