@@ -1,0 +1,17 @@
+const path = require('node:path');
+const { nativePreset } = require('<%= scope %>/design-system-native/tailwind-preset');
+
+/**
+ * NativeWind 4 runs on Tailwind 3, so this is a JavaScript config.
+ * The theme is not written here: it comes from the design-system preset,
+ * which derives it from `<%= scope %>/design-system-tokens`.
+ *
+ * @type {import('tailwindcss').Config}
+ */
+module.exports = {
+  content: [
+    path.join(__dirname, 'src/**/*.{ts,tsx}'),
+    path.join(__dirname, '../../packages/design-system/native/src/**/*.{ts,tsx}'),
+  ],
+  presets: [require('nativewind/preset'), nativePreset],
+};

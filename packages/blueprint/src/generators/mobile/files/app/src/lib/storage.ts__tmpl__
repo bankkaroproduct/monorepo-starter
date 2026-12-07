@@ -1,0 +1,22 @@
+import { createMMKV } from 'react-native-mmkv';
+
+/**
+ * General, non-sensitive data: preferences, flags, cached values.
+ * MMKV is synchronous and is not encrypted here. Credentials and tokens
+ * belong in `secure-storage.ts`.
+ */
+export const storage = createMMKV({ id: 'app' });
+
+export function readJson<T>(key: string): T | undefined {
+  const raw = storage.getString(key);
+  if (raw === undefined) return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeJson(key: string, value: unknown): void {
+  storage.set(key, JSON.stringify(value));
+}

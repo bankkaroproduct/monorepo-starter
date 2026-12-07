@@ -1,0 +1,62 @@
+const { getDefaultConfig } = require('expo/metro-config');
+const { withNxMetro } = require('@nx/react-native');
+const { withNativeWind } = require('nativewind/metro');
+
+/**
+ * Metro for a bare React Native app inside an Nx + pnpm workspace.
+ *
+ * - `expo/metro-config` is the base: it already watches the whole workspace,
+ *   follows pnpm's symlinks and resolves package `exports`.
+ * - `withNxMetro` adds the Nx resolver, so workspace packages resolve from
+ *   their TypeScript sources.
+ * - `withNativeWind` compiles `global.css` with `tailwind.config.js`.
+ */
+const config = getDefaultConfig(__dirname);
+
+/**
+ * Workspace packages written for Node's ESM resolution import their own
+ * TypeScript files with a `.js` extension (`export * from './mutator.js'`).
+ * TypeScript and Jest map that back to the `.ts` file; Metro does not. This
+ * drops the extension from such relative imports in workspace sources so
+ * Metro finds the `.ts` or `.tsx` file. Dependencies in node_modules are not
+ * touched.
+ */
+function withTypeScriptJsExtensions(metroConfig) {
+  const upstream = metroConfig.resolver.resolveRequest;
+  return {
+    ...metroConfig,
+    resolver: {
+      ...metroConfig.resolver,
+      resolveRequest(context, moduleName, platform) {
+        const resolve = upstream ?? context.resolveRequest;
+        const isWorkspaceSource = !/[\\/]node_modules[\\/]/.test(
+          context.originModulePath,
+        );
+        if (isWorkspaceSource && /^\.{1,2}\/.*\.js$/.test(moduleName)) {
+          try {
+            return resolve(context, moduleName.slice(0, -3), platform);
+          } catch {
+            // A real .js file: fall through to the unmodified request.
+          }
+        }
+        return resolve(context, moduleName, platform);
+      },
+    },
+  };
+}
+
+module.exports = withNxMetro(config, {
+  // Set to true to print how each module is resolved.
+  debug: false,
+  // File extensions used for imports other than ts, tsx, js, jsx and json.
+  extensions: [],
+  watchFolders: [],
+}).then((nxConfig) =>
+  withNativeWind(withTypeScriptJsExtensions(nxConfig), {
+    input: './global.css',
+    configPath: './tailwind.config.js',
+    // src/nativewind-env.d.ts is committed; without this NativeWind rewrites
+    // tsconfig.json on every start.
+    disableTypeScriptGeneration: true,
+  }),
+);

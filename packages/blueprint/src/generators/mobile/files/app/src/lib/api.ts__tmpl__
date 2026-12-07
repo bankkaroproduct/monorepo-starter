@@ -1,0 +1,11 @@
+import { configureApiClient } from '<%= scope %>/api-client';
+import { env } from '../config/env';
+
+/**
+ * Points the generated client at the API. Call once, before the first render.
+ * Screens use the generated React Query hooks from `<%= scope %>/api-client`
+ * directly; there are no hand-written fetch wrappers or query keys.
+ */
+export function setupApiClient(): void {
+  configureApiClient({ baseUrl: env.apiUrl });
+}

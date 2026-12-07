@@ -1,0 +1,18 @@
+import { View, type ViewProps } from 'react-native';
+
+export type SurfaceProps = ViewProps;
+
+/**
+ * The one example component: it exists to prove that token-derived classes
+ * reach a native view. Build the project's real components beside it.
+ */
+export function Surface({ className, ...props }: SurfaceProps) {
+  return (
+    <View
+      className={['rounded-lg border border-border bg-surface p-4', className]
+        .filter(Boolean)
+        .join(' ')}
+      {...props}
+    />
+  );
+}

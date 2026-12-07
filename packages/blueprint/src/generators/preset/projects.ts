@@ -1,13 +1,15 @@
 import { execSync } from 'node:child_process';
 import type { GeneratorCallback, Tree } from '@nx/devkit';
 import type { Manifest } from '../../manifest';
-import { hasApiClient, hasWeb } from '../../utils/manifest-file';
+import { hasApiClient, hasMobile, hasWeb } from '../../utils/manifest-file';
 import { apiGenerator } from '../api/generator';
 import { apiClientGenerator } from '../api-client/generator';
 import { databaseGenerator } from '../database/generator';
 import { deployGenerator } from '../deploy/generator';
+import { designSystemNativeGenerator } from '../design-system-native/generator';
 import { designSystemWebGenerator } from '../design-system-web/generator';
 import { marketingGenerator } from '../marketing/generator';
+import { mobileGenerator } from '../mobile/generator';
 import { queueGenerator } from '../queue/generator';
 import { redisGenerator } from '../redis/generator';
 import { schemasGenerator } from '../schemas/generator';
@@ -68,6 +70,11 @@ export async function generateProjects(
   }
   if (apps.marketing) {
     tasks.push(await marketingGenerator(tree, skipFormat));
+  }
+
+  if (hasMobile(manifest)) {
+    add(await designSystemNativeGenerator(tree));
+    add(await mobileGenerator(tree, {}));
   }
 
   if (hasApiClient(manifest)) {

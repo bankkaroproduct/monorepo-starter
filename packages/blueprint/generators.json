@@ -64,6 +64,16 @@
       "factory": "./dist/generators/deploy/generator",
       "schema": "./dist/generators/deploy/schema.json",
       "description": "Create appspec.yml and deploy/ scripts (AWS CodeDeploy to EC2, pm2)"
+    },
+    "design-system-native": {
+      "factory": "./dist/generators/design-system-native/generator",
+      "schema": "./dist/generators/design-system-native/schema.json",
+      "description": "Create the design tokens and the native design-system packages (packages/design-system/tokens, packages/design-system/native)"
+    },
+    "mobile": {
+      "factory": "./dist/generators/mobile/generator",
+      "schema": "./dist/generators/mobile/schema.json",
+      "description": "Create the bare React Native app with Expo modules (apps/mobile)"
     }
   }
 }

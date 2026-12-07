@@ -1,0 +1,19 @@
+module.exports = function (api) {
+  api.cache(true);
+  return {
+    presets: [
+      [
+        'babel-preset-expo',
+        {
+          // Lets NativeWind see `className` on every component.
+          jsxImportSource: 'nativewind',
+          // The Worklets plugin (Reanimated 4) must run exactly once, and as
+          // the last plugin. `nativewind/babel` below already ends with it,
+          // so the copy this preset would add is turned off.
+          worklets: false,
+        },
+      ],
+      'nativewind/babel',
+    ],
+  };
+};

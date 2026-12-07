@@ -12,6 +12,15 @@ const eslintConfig = [
             '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
             '{projectRoot}/vitest.config.{js,ts,mjs,mts}',
           ],
+          // Not imported here, but loaded at run time by the official Nx
+          // generators this plugin calls, so they must be installed with it.
+          ignoredDependencies: [
+            '@nx/eslint',
+            '@nx/node',
+            '@nx/vite',
+            '@nx/vitest',
+            '@nx/webpack',
+          ],
         },
       ],
     },

@@ -1,0 +1,51 @@
+import {
+  colors,
+  fontFamilies,
+  fontSizes,
+  fontWeights,
+  radius,
+  spacing,
+} from '<%= scope %>/design-system-tokens';
+import type { Config } from 'tailwindcss';
+
+const px = (value: number): string => `${value}px`;
+
+function mapValues<V, R>(
+  record: Record<string, V>,
+  map: (value: V) => R,
+): Record<string, R> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key, map(value)]),
+  );
+}
+
+/**
+ * The NativeWind (Tailwind 3) theme, computed from the tokens every time
+ * Tailwind loads its config. No token value is written in this file: add or
+ * change a token in `<%= scope %>/design-system-tokens` and the matching
+ * class follows.
+ *
+ * Use it after `nativewind/preset` in an app's `tailwind.config.js`.
+ */
+export const nativePreset = {
+  theme: {
+    extend: {
+      colors: { ...colors },
+      spacing: mapValues(spacing, px),
+      borderRadius: mapValues(radius, px),
+      fontSize: mapValues(
+        fontSizes,
+        (font): [string, { lineHeight: string }] => [
+          px(font.size),
+          { lineHeight: px(font.lineHeight) },
+        ],
+      ),
+      fontWeight: { ...fontWeights },
+      fontFamily: Object.fromEntries(
+        Object.entries(fontFamilies)
+          .filter(([, families]) => families.length > 0)
+          .map(([name, families]) => [name, [...families]]),
+      ),
+    },
+  },
+} satisfies Partial<Config>;

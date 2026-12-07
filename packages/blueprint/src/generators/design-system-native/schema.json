@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintDesignSystemNative",
+  "title": "Create the design tokens and the native design-system packages",
+  "description": "Creates packages/design-system/tokens and packages/design-system/native. Reads blueprint.json; takes no options.",
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}

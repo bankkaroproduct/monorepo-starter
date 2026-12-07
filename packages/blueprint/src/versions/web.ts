@@ -17,8 +17,10 @@
  */
 export const webVersions: Record<string, string> = {
   // React
-  react: '19.3.1',
-  'react-dom': '19.3.1',
+  // Held at the React release the mobile catalog's Expo SDK pins, so a project
+  // with web and mobile apps has one React. react-dom must match react exactly.
+  react: '19.3.0',
+  'react-dom': '19.3.0',
   '@types/react': '19.3.3',
   '@types/react-dom': '19.3.0',
 

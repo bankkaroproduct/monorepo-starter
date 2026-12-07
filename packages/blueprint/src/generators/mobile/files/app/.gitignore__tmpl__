@@ -1,0 +1,29 @@
+# Never committed: Firebase config, signing keys, provisioning profiles.
+# Keep these on your machine or in EAS credentials (see README.md).
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+credentials.json
+
+# Local build-time configuration
+.env
+.env.*
+!.env.example
+
+# Expo and Metro
+.expo/
+dist/
+.metro-health-check*
+
+# Native build output and dependencies
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+ios/Pods/
+ios/build/

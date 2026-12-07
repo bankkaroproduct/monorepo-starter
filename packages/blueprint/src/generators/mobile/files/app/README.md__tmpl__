@@ -1,0 +1,119 @@
+# <%= displayName %> (mobile)
+
+Bare React Native with selected Expo libraries. The `android/`<% if (ios) { %> and `ios/`<% } %>
+project<% if (ios) { %>s are<% } else { %> is<% } %> committed and edited by hand: there is no `expo prebuild` and no
+Expo Router. Only `expo` and `expo-updates` are installed from Expo; any
+other `expo-*` package is a deliberate addition.
+
+| Concern      | What is used                                                         |
+| ------------ | -------------------------------------------------------------------- |
+| Runtime      | New Architecture, Hermes                                             |
+| Navigation   | React Navigation: native stack around bottom tabs (`src/navigation`) |
+| Server state | TanStack Query through the generated hooks in `<%= scope %>/api-client` |
+| Storage      | MMKV for general data (`src/lib/storage.ts`), Keychain/Keystore for credentials (`src/lib/secure-storage.ts`) |
+| Styling      | NativeWind 4 on Tailwind 3; the theme comes from `<%= scope %>/design-system-native` |
+| Animation    | Reanimated 4, Gesture Handler                                        |
+| Errors       | `@sentry/react-native`, off while `EXPO_PUBLIC_SENTRY_DSN` is empty  |
+| Updates      | EAS Update, runtime version policy `fingerprint`                     |
+| Tests        | Jest with the React Native preset and Testing Library                |
+
+## Commands
+
+```sh
+pnpm nx start mobile         # Metro, through the Expo CLI
+pnpm nx run-android mobile   # build, install and open the debug app
+<% if (ios) { %>pnpm nx pod-install mobile   # after adding or updating a native dependency
+pnpm nx run-ios mobile
+<% } %>pnpm nx test mobile
+pnpm nx lint mobile
+pnpm nx typecheck mobile
+pnpm nx build mobile         # JavaScript bundles only, as `eas update` publishes them
+pnpm nx build-android mobile # ./gradlew assembleRelease
+```
+
+Android needs the Android SDK and JDK 17 or newer (`ANDROID_HOME` set).<% if (ios) { %>
+iOS needs Xcode and CocoaPods (`bundle install` in this directory, then
+`pnpm nx pod-install mobile`).<% } %>
+
+## Configuration
+
+Build-time values are `EXPO_PUBLIC_*` variables, read in `src/config/env.ts`
+and inlined into the JavaScript bundle. Locally, copy `.env.example` to `.env`.
+For EAS builds they are set per profile in `eas.json`. For `eas update`, set
+them in the shell or in EAS environment variables: an update does not read the
+build profile's `env`.
+
+Nothing that ships inside the app is secret. Do not put credentials in these
+variables.
+
+## Set up before the first build
+
+These steps need accounts and files that cannot be generated. Until they are
+done the placeholders below are in the repo and over-the-air updates do not work.
+
+1. **Application id.** The app is generated as `<%= bundleId %>`. To change it,
+   replace it in `app.json`, `android/app/build.gradle` (`namespace`,
+   `applicationId`)<% if (ios) { %>, the Xcode project (`PRODUCT_BUNDLE_IDENTIFIER`)<% } %> and move
+   `android/app/src/main/java/<%= packagePath %>` to the matching path, updating
+   the `package` line of the two Kotlin files.
+2. **EAS project.** Install the CLI (`pnpm dlx eas-cli@latest login`), set
+   `owner` in `app.json` to the Expo account (it is `your-expo-account` now),
+   then from this directory:
+
+   ```sh
+   pnpm dlx eas-cli@latest init              # creates the project, writes extra.eas.projectId
+   pnpm dlx eas-cli@latest update:configure  # writes the update URL into app.json and the native projects
+   ```
+
+   Check that the all-zero placeholder id is gone from `app.json`,
+   `android/app/src/main/AndroidManifest.xml`<% if (ios) { %> and
+   `ios/<%= className %>/Supporting/Expo.plist`<% } %>.
+3. **API addresses.** Replace the `example.com` values of
+   `EXPO_PUBLIC_API_URL` in `eas.json`.
+4. **Signing.** No keystore<% if (ios) { %>, certificate or provisioning profile<% } %> is
+   committed, and the ignore rules keep it that way. Let EAS manage credentials
+   (`pnpm dlx eas-cli@latest credentials`). Local debug builds use the Android
+   debug keystore that the Android Gradle Plugin creates on each machine; a
+   local `assembleRelease` is signed with that same debug key and is not for
+   distribution.
+5. **Firebase (only if the project adds push notifications).**
+   `google-services.json`<% if (ios) { %> and `GoogleService-Info.plist`<% } %> stay on developer
+   machines and in EAS file secrets. They are git-ignored here and must not be
+   committed.
+6. **Sentry.** Set `EXPO_PUBLIC_SENTRY_DSN` to turn reporting on. Uploading
+   source maps additionally needs `SENTRY_AUTH_TOKEN` at build time and the
+   `@sentry/cli` install script approved (`pnpm approve-builds`); neither is set
+   up here.
+
+## Builds and updates
+
+`eas.json` has three profiles:
+
+| Profile       | Output                                   | Update channel |
+| ------------- | ---------------------------------------- | -------------- |
+| `development` | Debug build that loads from Metro        | `development`  |
+| `preview`     | Release build for testers (APK)          | `preview`      |
+| `production`  | Store build (Android App Bundle<% if (ios) { %>, IPA<% } %>) | `production`   |
+
+```sh
+pnpm dlx eas-cli@latest build --profile preview --platform android
+pnpm dlx eas-cli@latest update --channel preview --message "What changed"
+```
+
+EAS Build writes the profile's channel into the binary. An installed binary
+only accepts an update whose project, channel and runtime version all match.
+The runtime version is a fingerprint of the native project, so any native
+change (a new native dependency, a change under `android/`<% if (ios) { %> or `ios/`<% } %>)
+needs a new binary before updates reach it. Debug builds load from Metro and
+do not apply updates.
+
+## Adding a native dependency
+
+Add it to this package's `package.json`, not the workspace root: autolinking
+reads this file. If `<%= scope %>/design-system-native` also uses it, give both
+the same version. Then rebuild the native app<% if (ios) { %> (and run `pnpm nx pod-install mobile`)<% } %>.
+
+## Tests
+
+`src/test-setup.ts` replaces the native modules that do not exist under Jest.
+When a test fails with a missing native module, add its mock there.

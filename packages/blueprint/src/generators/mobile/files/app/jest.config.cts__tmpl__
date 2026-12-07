@@ -1,0 +1,21 @@
+/// <reference types="jest" />
+/// <reference types="node" />
+module.exports = {
+  displayName: 'mobile',
+  preset: '@react-native/jest-preset',
+  resolver: '@nx/jest/plugins/resolver',
+  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
+  setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
+  transform: {
+    '^.+[.](js|jsx|ts|tsx)$': [
+      'babel-jest',
+      { configFile: __dirname + '/.babelrc.js' },
+    ],
+  },
+  // Packages that publish untranspiled code and so need Babel, like
+  // react-native itself. The optional group is pnpm's store path.
+  transformIgnorePatterns: [
+    'node_modules/(?!(.pnpm/.+/node_modules/)?(react-native|@react-native(-community)?|@react-navigation|react-native-.+|nativewind|expo(-.+)?|@expo(-.+)?)/)',
+  ],
+  coverageDirectory: '../../coverage/apps/mobile',
+};

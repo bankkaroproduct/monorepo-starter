@@ -14,3 +14,5 @@ export { queueGenerator } from './generators/queue/generator';
 export { workerGenerator } from './generators/worker/generator';
 export { storageGenerator } from './generators/storage/generator';
 export { deployGenerator } from './generators/deploy/generator';
+export { designSystemNativeGenerator } from './generators/design-system-native/generator';
+export { mobileGenerator } from './generators/mobile/generator';

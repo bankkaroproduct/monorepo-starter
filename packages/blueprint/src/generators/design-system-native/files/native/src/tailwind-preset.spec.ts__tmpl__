@@ -1,0 +1,30 @@
+import {
+  colors,
+  fontSizes,
+  radius,
+  spacing,
+} from '<%= scope %>/design-system-tokens';
+import { nativePreset } from './tailwind-preset';
+
+describe('nativePreset', () => {
+  const theme = nativePreset.theme.extend;
+
+  it('takes every colour from the tokens', () => {
+    expect(theme.colors).toEqual(colors);
+  });
+
+  it('turns numeric tokens into pixel values', () => {
+    expect(theme.spacing['4']).toBe(`${spacing[4]}px`);
+    expect(theme.borderRadius['lg']).toBe(`${radius.lg}px`);
+    expect(theme.fontSize['lg']).toEqual([
+      `${fontSizes.lg.size}px`,
+      { lineHeight: `${fontSizes.lg.lineHeight}px` },
+    ]);
+  });
+
+  it('has an entry for every token and nothing else', () => {
+    expect(Object.keys(theme.spacing)).toEqual(Object.keys(spacing));
+    expect(Object.keys(theme.borderRadius)).toEqual(Object.keys(radius));
+    expect(Object.keys(theme.fontSize)).toEqual(Object.keys(fontSizes));
+  });
+});

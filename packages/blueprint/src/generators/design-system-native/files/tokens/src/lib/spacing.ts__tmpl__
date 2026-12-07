@@ -1,0 +1,19 @@
+/**
+ * Spacing scale in density-independent pixels. The keys follow Tailwind's
+ * default scale (1 = 4), so `p-4` and `spacing[4]` are the same 16.
+ */
+export const spacing = {
+  0: 0,
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  8: 32,
+  10: 40,
+  12: 48,
+  16: 64,
+} as const;
+
+export type SpacingToken = keyof typeof spacing;

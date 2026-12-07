@@ -1,0 +1,17 @@
+import { render, screen } from '@testing-library/react-native';
+import App from './App';
+
+jest.mock('<%= scope %>/api-client', () => ({
+  configureApiClient: jest.fn(),
+  <%= apiExampleHook %>: () => ({ isPending: false, isError: false, data: {} }),
+}));
+
+describe('App', () => {
+  it('renders the home tab with the API status', async () => {
+    await render(<App />);
+
+    expect(await screen.findByTestId('api-status')).toHaveTextContent(
+      'The API is reachable.',
+    );
+  });
+});

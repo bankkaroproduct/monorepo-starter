@@ -1,0 +1,36 @@
+import { Surface } from '<%= scope %>/design-system-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { readJson, writeJson } from '../lib/storage';
+
+const COUNTER_KEY = 'example.counter';
+
+/** Example screen: a value kept in MMKV across launches. Replace it with real settings. */
+export function SettingsScreen() {
+  const [count, setCount] = useState(() => readJson<number>(COUNTER_KEY) ?? 0);
+
+  const increment = () => {
+    const next = count + 1;
+    writeJson(COUNTER_KEY, next);
+    setCount(next);
+  };
+
+  return (
+    <View className="flex-1 gap-4 bg-background p-4">
+      <Surface>
+        <Text className="text-base text-foreground">
+          Saved on this device: {count}
+        </Text>
+      </Surface>
+      <Pressable
+        accessibilityRole="button"
+        onPress={increment}
+        className="items-center rounded-md bg-primary p-3"
+      >
+        <Text className="text-base font-medium text-primary-foreground">
+          Add one
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
