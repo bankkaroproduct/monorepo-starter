@@ -1,0 +1,76 @@
+name: Profiles
+
+# Scaffolds every supported profile through `pnpm scaffold` and runs lint,
+# typecheck, test and build in the result.
+
+on:
+  pull_request:
+    paths:
+      - 'packages/blueprint/**'
+      - 'tools/**'
+      - '.github/workflows/profiles.yml'
+  schedule:
+    - cron: '30 1 * * *' # nightly
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      patch-artifact:
+        description: Name of an artifact holding a `versions.patch` to apply before running.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profiles-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      profiles: ${{ steps.list.outputs.profiles }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - id: list
+        run: echo "profiles=$(node tools/e2e/run-profiles.mts --list)" >> "$GITHUB_OUTPUT"
+
+  profile:
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJson(needs.list.outputs.profiles) }}
+    name: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        if: inputs.patch-artifact != ''
+        with:
+          name: ${{ inputs.patch-artifact }}
+          path: ${{ runner.temp }}/patch
+
+      - if: inputs.patch-artifact != ''
+        run: git apply "$RUNNER_TEMP/patch/versions.patch"
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The scaffold makes the first commit in the new project.
+      - run: |
+          git config --global user.name "profile-matrix"
+          git config --global user.email "profile-matrix@users.noreply.github.com"
+
+      - run: pnpm e2e:profiles --profile ${{ matrix.profile }}
