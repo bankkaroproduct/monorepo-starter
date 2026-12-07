@@ -1,0 +1,13 @@
+# platform-redis
+
+One shared [ioredis](https://github.com/redis/ioredis) client as a global Nest module.
+
+```ts
+constructor(@Inject(REDIS) private readonly redis: RedisClient) {}
+```
+
+- `RedisModule` reads `REDIS_URL` from the global ConfigModule, connects on first use and quits on application shutdown.
+- `RedisHealthIndicator` is what `/health/ready` uses.
+- `redisOptionsFromUrl()` gives BullMQ the same connection settings.
+
+Redis is for caching, rate limiting, short-lived locks and queues. It is never the source of truth for business state.

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintQueue",
+  "title": "Create libs/platform/queue (BullMQ); with in-process jobs, also the processors in apps/api",
+  "type": "object",
+  "properties": {
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Skip formatting the generated files.",
+      "default": false
+    }
+  },
+  "required": []
+}

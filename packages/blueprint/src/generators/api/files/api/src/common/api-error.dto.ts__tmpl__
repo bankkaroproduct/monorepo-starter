@@ -1,0 +1,18 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+export class ApiErrorBodyDto {
+  @ApiProperty({
+    example: 'NOT_FOUND',
+    description: 'Stable and machine-readable. Branch on this.',
+  })
+  code!: string;
+
+  @ApiProperty({ example: 'Item not found' })
+  message!: string;
+}
+
+/** The body of every failed response. */
+export class ApiErrorDto {
+  @ApiProperty({ type: ApiErrorBodyDto })
+  error!: ApiErrorBodyDto;
+}

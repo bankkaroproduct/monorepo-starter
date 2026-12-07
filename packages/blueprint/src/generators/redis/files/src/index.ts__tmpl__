@@ -1,0 +1,4 @@
+export * from './lib/redis-health.indicator';
+export * from './lib/redis.client';
+export * from './lib/redis.constants';
+export * from './lib/redis.module';

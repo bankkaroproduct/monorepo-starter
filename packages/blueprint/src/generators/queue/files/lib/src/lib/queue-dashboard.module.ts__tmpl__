@@ -1,0 +1,25 @@
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
+import { ExpressAdapter } from '@bull-board/express';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { Module } from '@nestjs/common';
+import { QUEUE_NAMES } from './queue.constants';
+import { registerQueues } from './queue.module';
+
+const DASHBOARD_QUEUES = Object.values(QUEUE_NAMES);
+
+/**
+ * Bull Board at /queues, for every queue. It has no access control, so apps
+ * import it outside production only:
+ *
+ * `...(process.env['NODE_ENV'] === 'production' ? [] : [QueueDashboardModule])`
+ */
+@Module({
+  imports: [
+    registerQueues(...DASHBOARD_QUEUES),
+    BullBoardModule.forRoot({ route: '/queues', adapter: ExpressAdapter }),
+    BullBoardModule.forFeature(
+      ...DASHBOARD_QUEUES.map((name) => ({ name, adapter: BullMQAdapter })),
+    ),
+  ],
+})
+export class QueueDashboardModule {}

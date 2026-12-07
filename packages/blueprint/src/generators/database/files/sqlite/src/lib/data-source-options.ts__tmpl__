@@ -1,0 +1,28 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import type { DataSourceOptions } from 'typeorm';
+import { ALL_ENTITIES } from './entities';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
+
+/** Used when SQLITE_PATH is not set. Relative paths are resolved from the working directory (the repo root). */
+export const DEFAULT_SQLITE_PATH = './data/<%= name %>.sqlite';
+
+/**
+ * How the app and the migration CLI both open the SQLite file. The schema is
+ * never synchronised and migrations never run on connect. SQLite has one
+ * writer: run a single API process per file.
+ */
+export function dataSourceOptions(path: string) {
+  const database = resolve(path);
+  mkdirSync(dirname(database), { recursive: true });
+  return {
+    type: 'better-sqlite3',
+    database,
+    // Readers do not block the writer, and a crash cannot corrupt the file.
+    enableWAL: true,
+    entities: [...ALL_ENTITIES],
+    namingStrategy: new SnakeNamingStrategy(),
+    synchronize: false,
+    migrationsRun: false,
+  } satisfies DataSourceOptions;
+}

@@ -1,0 +1,21 @@
+import 'reflect-metadata';
+import { dataSourceOptions } from './data-source-options';
+import { ItemEntity } from './entities';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
+
+describe('dataSourceOptions', () => {
+  const options = dataSourceOptions('postgres://user:pass@localhost:5432/app');
+
+  it('targets PostgreSQL at the given URL', () => {
+    expect(options.type).toBe('postgres');
+    expect(options.url).toBe('postgres://user:pass@localhost:5432/app');
+    expect(options.entities).toContain(ItemEntity);
+    expect(options.namingStrategy).toBeInstanceOf(SnakeNamingStrategy);
+  });
+
+  it('never synchronises the schema or migrates on connect', () => {
+    expect(options.synchronize).toBe(false);
+    expect(options.migrationsRun).toBe(false);
+    expect(options.installExtensions).toBe(false);
+  });
+});

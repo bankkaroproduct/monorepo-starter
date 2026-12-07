@@ -1,0 +1,101 @@
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
+import { createStorageService } from './storage.module';
+import { StorageNotConfiguredError, StorageService } from './storage.service';
+
+function fakeClient(reply: (command: unknown) => unknown = () => ({})) {
+  const send = vi.fn(async (command: unknown) => reply(command));
+  const destroy = vi.fn();
+  return { client: { send, destroy } as never, send, destroy };
+}
+
+const notFound = () => {
+  throw Object.assign(new Error('missing'), {
+    name: 'NotFound',
+    $metadata: { httpStatusCode: 404 },
+  });
+};
+
+describe('StorageService', () => {
+  it('puts an object into the bucket', async () => {
+    const { client, send } = fakeClient();
+    await new StorageService(client, 'bucket').put('a/b.txt', 'hi', 'text/plain');
+
+    const command = send.mock.calls[0][0] as PutObjectCommand;
+    expect(command).toBeInstanceOf(PutObjectCommand);
+    expect(command.input).toEqual({
+      Bucket: 'bucket',
+      Key: 'a/b.txt',
+      Body: 'hi',
+      ContentType: 'text/plain',
+    });
+  });
+
+  it('reads an object as bytes and a missing one as null', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const found = fakeClient(() => ({
+      Body: { transformToByteArray: async () => bytes },
+    }));
+    const service = new StorageService(found.client, 'bucket');
+    await expect(service.get('a')).resolves.toBe(bytes);
+    expect(found.send.mock.calls[0][0]).toBeInstanceOf(GetObjectCommand);
+
+    const missing = new StorageService(fakeClient(notFound).client, 'bucket');
+    await expect(missing.get('a')).resolves.toBeNull();
+  });
+
+  it('reports whether an object exists', async () => {
+    const present = fakeClient();
+    await expect(
+      new StorageService(present.client, 'bucket').exists('a'),
+    ).resolves.toBe(true);
+    expect(present.send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+    await expect(
+      new StorageService(fakeClient(notFound).client, 'bucket').exists('a'),
+    ).resolves.toBe(false);
+  });
+
+  it('rethrows errors that are not "not found"', async () => {
+    const failing = fakeClient(() => {
+      throw new Error('access denied');
+    });
+    await expect(
+      new StorageService(failing.client, 'bucket').exists('a'),
+    ).rejects.toThrow('access denied');
+  });
+
+  it('deletes an object and closes the client', async () => {
+    const { client, send, destroy } = fakeClient();
+    const service = new StorageService(client, 'bucket');
+    await service.delete('a');
+    expect(send.mock.calls[0][0]).toBeInstanceOf(DeleteObjectCommand);
+    service.close();
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails clearly when no bucket is configured', async () => {
+    const service = new StorageService(fakeClient().client, undefined);
+    await expect(service.put('a', 'b', 'text/plain')).rejects.toBeInstanceOf(
+      StorageNotConfiguredError,
+    );
+  });
+});
+
+describe('createStorageService', () => {
+  it('builds the service from the STORAGE_* variables', () => {
+    const values: Record<string, string> = {
+      STORAGE_REGION: 'eu-west-1',
+      STORAGE_BUCKET: 'bucket',
+    };
+    const service = createStorageService({
+      get: ((key: string) => values[key]) as never,
+      getOrThrow: ((key: string) => values[key]) as never,
+    });
+    expect(service).toBeInstanceOf(StorageService);
+    service.close();
+  });
+});

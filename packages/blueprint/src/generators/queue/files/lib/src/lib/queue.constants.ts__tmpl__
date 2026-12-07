@@ -1,0 +1,28 @@
+import type { DefaultJobOptions } from 'bullmq';
+
+/** Every queue in the system. Add new queues here, never as string literals. */
+export const QUEUE_NAMES = {
+  example: 'example',
+} as const;
+
+export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
+
+/**
+ * Defaults applied to every job: bounded retries with exponential backoff, and
+ * bounded history in Redis (completed 1h / 1000, failed 7d / 5000).
+ */
+export const DEFAULT_JOB_OPTIONS: DefaultJobOptions = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 1000 },
+  removeOnComplete: { age: 60 * 60, count: 1000 },
+  removeOnFail: { age: 7 * 24 * 60 * 60, count: 5000 },
+};
+
+/**
+ * Deterministic job id. BullMQ ignores an `add` whose jobId already exists, so
+ * building the id from a business key makes enqueueing idempotent.
+ * ':' is reserved by BullMQ's key scheme, hence '__'.
+ */
+export function buildJobId(...parts: (string | number)[]): string {
+  return parts.map((part) => String(part).replaceAll(':', '_')).join('__');
+}

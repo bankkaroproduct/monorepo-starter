@@ -1,0 +1,39 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+import type { Queue } from 'bullmq';
+import {
+  EXAMPLE_JOBS,
+  EXAMPLE_SCHEDULERS,
+  HEARTBEAT_CRON,
+  heartbeatJobSchema,
+  QUEUE_NAMES,
+} from '<%= scope %>/platform-queue';
+
+/**
+ * Registers the queue's scheduled jobs when the process starts.
+ * `upsertJobScheduler` is idempotent: every instance does this, the scheduler
+ * exists once in Redis, and no leader election is needed.
+ */
+@Injectable()
+export class ExampleScheduler implements OnApplicationBootstrap {
+  private readonly logger = new Logger(ExampleScheduler.name);
+
+  constructor(
+    @InjectQueue(QUEUE_NAMES.example) private readonly queue: Queue,
+  ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.queue.upsertJobScheduler(
+      EXAMPLE_SCHEDULERS.heartbeat,
+      { pattern: HEARTBEAT_CRON, tz: 'UTC' },
+      { name: EXAMPLE_JOBS.heartbeat, data: heartbeatJobSchema.parse({}) },
+    );
+    this.logger.log(
+      `scheduler registered: ${EXAMPLE_SCHEDULERS.heartbeat} (${HEARTBEAT_CRON} UTC)`,
+    );
+  }
+}

@@ -1,0 +1,29 @@
+import 'reflect-metadata';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dataSourceOptions } from './data-source-options';
+import { ItemEntity } from './entities';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
+
+describe('dataSourceOptions', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'platform-database-'));
+  afterAll(() => rmSync(directory, { recursive: true, force: true }));
+
+  it('targets the SQLite file and creates its folder', () => {
+    const file = join(directory, 'nested', 'app.sqlite');
+    const options = dataSourceOptions(file);
+
+    expect(options.type).toBe('better-sqlite3');
+    expect(options.database).toBe(file);
+    expect(existsSync(join(directory, 'nested'))).toBe(true);
+    expect(options.entities).toContain(ItemEntity);
+    expect(options.namingStrategy).toBeInstanceOf(SnakeNamingStrategy);
+  });
+
+  it('never synchronises the schema or migrates on connect', () => {
+    const options = dataSourceOptions(join(directory, 'app.sqlite'));
+    expect(options.synchronize).toBe(false);
+    expect(options.migrationsRun).toBe(false);
+  });
+});

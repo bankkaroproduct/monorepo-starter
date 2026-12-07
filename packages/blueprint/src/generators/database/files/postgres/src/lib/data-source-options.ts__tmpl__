@@ -1,0 +1,21 @@
+import type { DataSourceOptions } from 'typeorm';
+import { ALL_ENTITIES } from './entities';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
+
+/**
+ * How the app and the migration CLI both reach PostgreSQL. The schema is
+ * never synchronised and migrations never run on connect.
+ */
+export function dataSourceOptions(url: string) {
+  return {
+    type: 'postgres',
+    url,
+    // gen_random_uuid() is built into PostgreSQL 13+, so no extension is installed.
+    uuidExtension: 'pgcrypto',
+    installExtensions: false,
+    entities: [...ALL_ENTITIES],
+    namingStrategy: new SnakeNamingStrategy(),
+    synchronize: false,
+    migrationsRun: false,
+  } satisfies DataSourceOptions;
+}

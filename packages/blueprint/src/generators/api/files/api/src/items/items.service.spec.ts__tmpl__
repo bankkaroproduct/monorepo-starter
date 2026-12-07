@@ -1,0 +1,61 @@
+import 'reflect-metadata';
+import { NotFoundException } from '@nestjs/common';
+<% if (hasJobs) { %>import type { Queue } from 'bullmq';
+<% } %><% if (hasDatabase) { %>import type { ItemsRepository } from './items.repository';
+<% } %>import { ItemsService } from './items.service';
+
+const MISSING_ID = '0b9d7c3e-6c2f-4f0e-9a51-2f3f1d2c4b5a';
+<% if (hasDatabase) { %>
+/** In-memory stand-in for the repository: the service is tested without a database. */
+function fakeRepository() {
+  const rows: { id: string; name: string; createdAt: Date }[] = [];
+  return {
+    findAll: async () => [...rows].reverse(),
+    findById: async (id: string) => rows.find((row) => row.id === id) ?? null,
+    create: async (name: string) => {
+      const row = {
+        id: `00000000-0000-4000-8000-00000000000${rows.length + 1}`,
+        name,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      };
+      rows.push(row);
+      return row;
+    },
+  } as unknown as ItemsRepository;
+}
+<% } %>
+describe('ItemsService', () => {
+<% if (hasJobs) { %>  const add = vi.fn();
+<% } %>  const createService = () =>
+    new ItemsService(<%- [hasDatabase ? 'fakeRepository()' : null, hasJobs ? '{ add } as unknown as Queue' : null].filter(Boolean).join(', ') %>);
+<% if (hasJobs) { %>
+  beforeEach(() => add.mockReset());
+<% } %>
+  it('creates an item and lists it', async () => {
+    const service = createService();
+    const created = await service.create({ name: 'First item' });
+
+    expect(created.name).toBe('First item');
+    expect(new Date(created.createdAt).toISOString()).toBe(created.createdAt);
+    await expect(service.list()).resolves.toEqual([created]);
+    await expect(service.get(created.id)).resolves.toEqual(created);
+  });
+<% if (hasJobs) { %>
+  it('enqueues an idempotent job for the new item', async () => {
+    const created = await createService().create({ name: 'First item' });
+
+    expect(add).toHaveBeenCalledWith(
+      'item-created',
+      { itemId: created.id, name: 'First item' },
+      { jobId: `item-created__${created.id}` },
+    );
+  });
+<% } %>
+  it('answers 404 with a stable code for an unknown item', async () => {
+    const lookup = createService().get(MISSING_ID);
+    await expect(lookup).rejects.toBeInstanceOf(NotFoundException);
+    await expect(lookup).rejects.toMatchObject({
+      response: { code: 'ITEM_NOT_FOUND' },
+    });
+  });
+});

@@ -1,0 +1,27 @@
+import { Global, Module } from '@nestjs/common';
+import {
+  ConfigModule as NestConfigModule,
+  type ConfigService,
+} from '@nestjs/config';
+import { type Env, loadEnv } from './env';
+
+/** Typed ConfigService: `config.get('PORT', { infer: true })` is a number. */
+export type AppConfigService = ConfigService<Env, true>;
+
+/**
+ * Global configuration. Reads `.env` from the working directory when there is
+ * one, validates the result against `envSchema` and refuses to start when it
+ * does not match, before anything connects.
+ */
+@Global()
+@Module({
+  imports: [
+    NestConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      validate: (raw) => loadEnv(raw),
+    }),
+  ],
+  exports: [NestConfigModule],
+})
+export class ConfigModule {}

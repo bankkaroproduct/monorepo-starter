@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# CodeDeploy AfterInstall hook (appspec.yml).
+# Installs the dependencies, builds <%= workerJobs ? 'the API and the worker' : 'the API' %><% if (hasDatabase) { %> and runs the database migrations<% } %>.
+<% if (hasDatabase) { %># Migrations run here, once per deployment, before start.sh restarts the processes. The apps never
+# migrate at startup.
+<% } %>set -euo pipefail
+
+# shellcheck source=deploy/config.sh
+. "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+
+cd "$APP_DIR"
+use_node
+command -v pnpm > /dev/null || fail "pnpm was not found (run 'corepack enable pnpm' for this Node)"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+[ -r "$ENV_FILE" ] || fail "cannot read $ENV_FILE as $(whoami) (see .env.example for its variables)"
+install -m 600 "$ENV_FILE" .env
+
+# NODE_ENV=production would make pnpm skip the devDependencies the build needs.
+unset NODE_ENV
+export NX_DAEMON=false
+export CI=true
+
+pnpm install --frozen-lockfile
+pnpm nx run-many -t build -p <%= workerJobs ? 'api worker' : 'api' %>
+<% if (hasDatabase) { %>pnpm nx run platform-database:migration:run
+<% } %>
+echo "deploy: installed<% if (hasDatabase) { %>, built and migrated<% } else { %> and built<% } %> in $APP_DIR"

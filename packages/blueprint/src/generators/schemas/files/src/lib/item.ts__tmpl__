@@ -1,0 +1,19 @@
+import { z } from 'zod';
+
+/** Limit shared by the API's request validation and client-side forms. */
+export const ITEM_NAME_MAX_LENGTH = 120;
+
+/**
+ * Example shared schema. It describes the example `items` resource of the API;
+ * replace it with the project's own schemas.
+ */
+export const itemSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).max(ITEM_NAME_MAX_LENGTH),
+  createdAt: z.iso.datetime(),
+});
+
+export const createItemSchema = itemSchema.pick({ name: true });
+
+export type Item = z.infer<typeof itemSchema>;
+export type CreateItem = z.infer<typeof createItemSchema>;

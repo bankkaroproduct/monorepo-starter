@@ -1,0 +1,59 @@
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
+import type { Job } from 'bullmq';
+import {
+  EXAMPLE_JOBS,
+  heartbeatJobSchema,
+  itemCreatedJobSchema,
+  QUEUE_NAMES,
+} from '<%= scope %>/platform-queue';
+
+/**
+ * Processes the `example` queue. On SIGTERM the underlying BullMQ worker
+ * stops taking jobs and waits for the active ones before the process exits.
+ * Every handler must be idempotent: a job can run more than once.
+ */
+@Processor(QUEUE_NAMES.example)
+export class ExampleProcessor extends WorkerHost {
+  private readonly logger = new Logger(ExampleProcessor.name);
+
+  async process(job: Job): Promise<unknown> {
+    switch (job.name) {
+      case EXAMPLE_JOBS.itemCreated:
+        return this.itemCreated(job);
+      case EXAMPLE_JOBS.heartbeat:
+        return this.heartbeat(job);
+      default:
+        throw new Error(
+          `Unknown job "${job.name}" on queue ${QUEUE_NAMES.example}`,
+        );
+    }
+  }
+
+  private itemCreated(job: Job) {
+    // Redis is untrusted input: validate again even though the producer did.
+    const payload = itemCreatedJobSchema.parse(job.data);
+    this.logger.log(`item ${payload.itemId} created: "${payload.name}"`);
+    return { itemId: payload.itemId };
+  }
+
+  private heartbeat(job: Job) {
+    heartbeatJobSchema.parse(job.data);
+    this.logger.log(`heartbeat ${job.id}`);
+    return { ok: true as const };
+  }
+
+  /** Reports a job once it has used its last attempt; earlier failures are retried. */
+  @OnWorkerEvent('failed')
+  onFailed(job: Job | undefined, error: Error): void {
+    const attempts = job?.opts.attempts ?? 1;
+    if (job && job.attemptsMade < attempts) return;
+    this.logger.error(
+      `job ${job?.name ?? 'unknown'} ${job?.id ?? ''} failed: ${error.message}`,
+    );
+    Sentry.captureException(error, {
+      tags: { queue: QUEUE_NAMES.example, job: job?.name ?? 'unknown' },
+    });
+  }
+}

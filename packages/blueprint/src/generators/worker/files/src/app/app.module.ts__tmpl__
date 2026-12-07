@@ -1,0 +1,41 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, HttpAdapterHost } from '@nestjs/core';
+import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
+import { ConfigModule } from '<%= scope %>/platform-config';
+<% if (hasDatabase) { %>import { DatabaseModule } from '<%= scope %>/platform-database';
+<% } %>import {
+  QueueDashboardModule,
+  QueueModule,
+} from '<%= scope %>/platform-queue';
+import { RedisModule } from '<%= scope %>/platform-redis';
+<% if (storage) { %>import { StorageModule } from '<%= scope %>/platform-storage';
+<% } %>import { HealthModule } from '../health/health.module';
+import { JobsModule } from '../jobs/jobs.module';
+import { AppLoggerModule } from './logging';
+
+@Module({
+  imports: [
+    SentryModule.forRoot(),
+    ConfigModule,
+    AppLoggerModule,
+    RedisModule,
+    QueueModule,
+<% if (hasDatabase) { %>    DatabaseModule,
+<% } %><% if (storage) { %>    StorageModule,
+<% } %>    HealthModule,
+    JobsModule,
+    // Bull Board at /queues; mounted only outside production.
+    ...(process.env['NODE_ENV'] === 'production' ? [] : [QueueDashboardModule]),
+  ],
+  providers: [
+    // Reports unexpected errors of the HTTP side (the health endpoints) to
+    // Sentry. Failed jobs are reported by their processor.
+    {
+      provide: APP_FILTER,
+      inject: [HttpAdapterHost],
+      useFactory: (host: HttpAdapterHost) =>
+        new SentryGlobalFilter(host.httpAdapter),
+    },
+  ],
+})
+export class AppModule {}

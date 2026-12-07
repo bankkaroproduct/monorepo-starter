@@ -1,0 +1,35 @@
+import 'reflect-metadata';
+import type { Job } from 'bullmq';
+import { ExampleProcessor } from './example.processor';
+
+const job = (name: string, data: unknown) =>
+  ({ id: '1', name, data }) as unknown as Job;
+
+describe('ExampleProcessor', () => {
+  const processor = new ExampleProcessor();
+
+  it('handles a valid item-created job', async () => {
+    const itemId = '0b9d7c3e-6c2f-4f0e-9a51-2f3f1d2c4b5a';
+    await expect(
+      processor.process(job('item-created', { itemId, name: 'First item' })),
+    ).resolves.toEqual({ itemId });
+  });
+
+  it('handles the scheduled heartbeat', async () => {
+    await expect(processor.process(job('heartbeat', {}))).resolves.toEqual({
+      ok: true,
+    });
+  });
+
+  it('rejects a malformed payload, so BullMQ retries and then parks the job', async () => {
+    await expect(
+      processor.process(job('item-created', { itemId: 'nope' })),
+    ).rejects.toThrow();
+  });
+
+  it('rejects unknown job names', async () => {
+    await expect(processor.process(job('nope', {}))).rejects.toThrow(
+      /Unknown job/,
+    );
+  });
+});

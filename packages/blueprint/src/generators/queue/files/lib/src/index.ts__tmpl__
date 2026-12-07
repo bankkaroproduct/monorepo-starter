@@ -1,0 +1,4 @@
+export * from './lib/jobs/example.jobs';
+export * from './lib/queue-dashboard.module';
+export * from './lib/queue.constants';
+export * from './lib/queue.module';

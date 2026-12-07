@@ -1,0 +1,11 @@
+import { Module } from '@nestjs/common';
+import { QUEUE_NAMES, registerQueues } from '<%= scope %>/platform-queue';
+import { ExampleProcessor } from './example.processor';
+import { ExampleScheduler } from './example.scheduler';
+
+/** The processors and schedulers of this process. */
+@Module({
+  imports: [registerQueues(QUEUE_NAMES.example)],
+  providers: [ExampleProcessor, ExampleScheduler],
+})
+export class JobsModule {}

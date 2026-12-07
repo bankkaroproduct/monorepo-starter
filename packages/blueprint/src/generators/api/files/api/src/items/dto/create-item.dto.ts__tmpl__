@@ -1,0 +1,11 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { ITEM_NAME_MAX_LENGTH } from '<%= scope %>/schemas';
+
+export class CreateItemDto {
+  @ApiProperty({ example: 'First item', maxLength: ITEM_NAME_MAX_LENGTH })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(ITEM_NAME_MAX_LENGTH)
+  name!: string;
+}

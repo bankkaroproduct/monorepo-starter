@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# CodeDeploy ApplicationStart hook (appspec.yml).
+# Restarts <%= workerJobs ? 'the API and the worker' : 'the API' %> under pm2 (starts <%= workerJobs ? 'them' : 'it' %> when pm2 does not have <%= workerJobs ? 'them' : 'it' %> yet) and fails
+# the deployment when a process does not answer /health/live.
+set -euo pipefail
+
+# shellcheck source=deploy/config.sh
+. "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+
+cd "$APP_DIR"
+use_node
+command -v pm2 > /dev/null || fail "pm2 was not found for $(whoami) (npm install -g pm2)"
+# CodeDeploy may run hooks without HOME; pm2 keeps its daemon and process list under $HOME/.pm2.
+HOME=${HOME:-$(getent passwd "$(whoami)" | cut -d: -f6)}
+export HOME
+
+# The apps read .env from their working folder. NODE_ENV comes from here.
+export NODE_ENV=production
+
+# Starts the process, or restarts it when pm2 already has it. A restart sends SIGINT and waits
+# KILL_TIMEOUT_MS, so the old process can finish what it is doing.
+start_or_restart() {
+  local name=$1 script=$2
+  [ -f "$script" ] || fail "$script is missing (install.sh builds it)"
+  if pm2 describe "$name" > /dev/null 2>&1; then
+    pm2 restart "$name" --update-env
+  else
+    pm2 start "$script" \
+      --name "$name" \
+      --cwd "$APP_DIR" \
+      --interpreter "$(command -v node)" \
+      --kill-timeout "$KILL_TIMEOUT_MS" \
+      --update-env
+  fi
+}
+
+# Polls /health/live: 200 as soon as the process serves, whatever its dependencies are doing.
+wait_until_live() {
+  local name=$1 port=$2
+  for _ in $(seq 1 "$HEALTH_ATTEMPTS"); do
+    if curl -fsS -o /dev/null "http://127.0.0.1:$port/health/live"; then
+      echo "deploy: $name is live on :$port"
+      return 0
+    fi
+    sleep "$HEALTH_INTERVAL_SECONDS"
+  done
+  pm2 logs "$name" --lines 50 --nostream >&2 || true
+  fail "$name did not answer http://127.0.0.1:$port/health/live"
+}
+
+start_or_restart "$API_PROCESS" apps/api/dist/main.js
+<% if (workerJobs) { %>start_or_restart "$WORKER_PROCESS" apps/worker/dist/main.js
+<% } %>pm2 save
+
+wait_until_live "$API_PROCESS" "$(env_port PORT 3000)"
+<% if (workerJobs) { %>wait_until_live "$WORKER_PROCESS" "$(env_port WORKER_PORT 3001)"
+<% } %>

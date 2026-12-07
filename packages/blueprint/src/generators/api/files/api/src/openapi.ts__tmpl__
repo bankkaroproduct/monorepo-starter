@@ -1,0 +1,28 @@
+import type { INestApplication } from '@nestjs/common';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
+
+export function createOpenApiConfig() {
+  return new DocumentBuilder()
+    .setTitle('<%= name %> API')
+    .setVersion('1.0.0')
+    .build();
+}
+
+export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
+  return SwaggerModule.createDocument(app, createOpenApiConfig(), {
+    // The method name is the operation id, so it is also the name of the
+    // generated client function. Keep controller method names unique.
+    operationIdFactory: (_controllerKey, methodKey) => methodKey,
+  });
+}
+
+/** Mounts Swagger UI at /docs and the JSON document at /docs-json. */
+export function setupSwagger(app: INestApplication): void {
+  SwaggerModule.setup('docs', app, buildOpenApiDocument(app), {
+    jsonDocumentUrl: 'docs-json',
+  });
+}

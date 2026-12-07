@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+/**
+ * Contract of the `example` queue: job names, payload schemas and scheduler
+ * ids. The producer validates a payload before adding the job and the
+ * processor validates it again before using it. Replace this queue with the
+ * project's own.
+ */
+export const EXAMPLE_JOBS = {
+  /** Added by the API when an item is created. */
+  itemCreated: 'item-created',
+  /** Added by the scheduler below. */
+  heartbeat: 'heartbeat',
+} as const;
+
+export type ExampleJobName = (typeof EXAMPLE_JOBS)[keyof typeof EXAMPLE_JOBS];
+
+export const itemCreatedJobSchema = z.object({
+  itemId: z.uuid(),
+  name: z.string().min(1),
+});
+export type ItemCreatedJob = z.infer<typeof itemCreatedJobSchema>;
+
+export const heartbeatJobSchema = z.object({});
+export type HeartbeatJob = z.infer<typeof heartbeatJobSchema>;
+
+/** Job scheduler ids. `upsertJobScheduler` keys on these, so they must not change casually. */
+export const EXAMPLE_SCHEDULERS = {
+  heartbeat: 'example-heartbeat',
+} as const;
+
+/** Every five minutes, UTC. */
+export const HEARTBEAT_CRON = '*/5 * * * *';

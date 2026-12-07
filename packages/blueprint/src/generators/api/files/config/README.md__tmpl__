@@ -1,0 +1,15 @@
+# platform-config
+
+The environment contract of the server apps.
+
+- `envSchema` (Zod) lists every variable the selected features read. `.env.example` at the repo root lists the same names.
+- `loadEnv()` parses `process.env` (or the object it is given) and throws an `EnvValidationError` naming every bad variable.
+- `ConfigModule` is global. Importing it once in an app's root module validates the environment at startup and makes `ConfigService` injectable everywhere.
+
+```ts
+constructor(private readonly config: ConfigService<Env, true>) {}
+
+this.config.get('PORT', { infer: true }); // number
+```
+
+Add a variable in `src/lib/env.ts` and in `.env.example` in the same change. Secrets never get a default.

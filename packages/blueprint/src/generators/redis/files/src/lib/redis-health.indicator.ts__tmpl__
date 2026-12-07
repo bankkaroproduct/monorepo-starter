@@ -1,0 +1,22 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { HealthIndicatorService } from '@nestjs/terminus';
+import { pingRedis, type RedisClient } from './redis.client';
+import { REDIS } from './redis.constants';
+
+@Injectable()
+export class RedisHealthIndicator {
+  constructor(
+    @Inject(REDIS) private readonly redis: RedisClient,
+    private readonly healthIndicatorService: HealthIndicatorService,
+  ) {}
+
+  async pingCheck<const Key extends string>(key: Key, timeoutMs = 1000) {
+    const indicator = this.healthIndicatorService.check(key);
+    try {
+      const latencyMs = await pingRedis(this.redis, timeoutMs);
+      return indicator.up({ latencyMs });
+    } catch (error) {
+      return indicator.down({ message: (error as Error).message });
+    }
+  }
+}

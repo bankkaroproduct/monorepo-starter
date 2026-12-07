@@ -1,0 +1,30 @@
+# Deployment
+
+AWS CodeDeploy to EC2, with pm2 managing the processes. No Docker: the revision is built on the server.
+
+| Step             | Script              | What it does                                                                                                   |
+| ---------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| AfterInstall     | `deploy/install.sh` | Copies the env file to `.env`, `pnpm install --frozen-lockfile`, builds <%= workerJobs ? 'the API and the worker' : 'the API' %><% if (hasDatabase) { %>, runs `migration:run` once<% } %> |
+| ApplicationStart | `deploy/start.sh`   | Starts or restarts <%= workerJobs ? '`' + name + '-api` and `' + name + '-worker`' : '`' + name + '-api`' %> under pm2, then polls `/health/live`              |
+
+`deploy/config.sh` holds the paths and names both scripts use. Every value can be overridden from the environment of the CodeDeploy agent.
+
+| Setting        | Default         | Meaning                                                           |
+| -------------- | --------------- | ----------------------------------------------------------------- |
+| `APP_DIR`      | `<%= appDir %>` | Where the revision is installed (also `destination` in `appspec.yml`) |
+| `ENV_FILE`     | `<%= envFile %>` | Server-side env file, copied to `$APP_DIR/.env` on every deployment |
+| `NODE_BIN_DIR` | empty           | Folder with `node`, `pnpm` and `pm2` when they are not on the hook's `PATH` |
+
+## The server needs, once
+
+- The CodeDeploy agent.
+- Node at the major version in `.nvmrc`, with `corepack enable pnpm`, and `pm2` installed globally, all usable by `<%= user %>`.
+- `<%= envFile %>`, readable by `<%= user %>` only, with the variables from `.env.example` set for production.
+- `curl` (the health poll).
+
+## Notes
+
+<% if (hasDatabase) { %>- Migrations run in `install.sh`, before the processes restart. A failed migration fails the deployment and the old version keeps running. Write migrations so the old version still works after them (expand, backfill, contract).
+<% } %><% if (sqlite) { %>- SQLite: `migration:run` copies the database file before it applies anything. Run one API process only.
+<% } %>- pm2 sends SIGINT on restart and waits `KILL_TIMEOUT_MS` (30 s). The apps close their HTTP server and connections in that time<% if (hasJobs) { %>, and job processors wait for their active jobs<% } %>.
+- Frontend hosting is not part of this deployment.

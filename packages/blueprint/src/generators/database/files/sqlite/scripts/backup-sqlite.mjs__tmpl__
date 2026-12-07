@@ -1,0 +1,25 @@
+/**
+ * Copies the SQLite database before migrations run (the first command of the
+ * `migration:run` target). Uses SQLite's online backup, so the copy is
+ * consistent even while the API has the file open. Does nothing when the
+ * database does not exist yet.
+ */
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import Database from 'better-sqlite3';
+
+const file = resolve(process.env['SQLITE_PATH'] || './data/<%= name %>.sqlite');
+
+if (!existsSync(file)) {
+  console.log(`backup-sqlite: ${file} does not exist yet, nothing to copy`);
+} else {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
+  const copy = `${file}.${stamp}.bak`;
+  const database = new Database(file, { readonly: true });
+  try {
+    await database.backup(copy);
+  } finally {
+    database.close();
+  }
+  console.log(`backup-sqlite: copied ${file} to ${copy}`);
+}

@@ -4,6 +4,46 @@
       "factory": "./dist/generators/preset/generator",
       "schema": "./dist/generators/preset/schema.json",
       "description": "Scaffold a workspace to the company standard from a set of answers"
+    },
+    "schemas": {
+      "factory": "./dist/generators/schemas/generator",
+      "schema": "./dist/generators/schemas/schema.json",
+      "description": "Create packages/schemas, the Zod schemas shared by server and clients"
+    },
+    "api": {
+      "factory": "./dist/generators/api/generator",
+      "schema": "./dist/generators/api/schema.json",
+      "description": "Create apps/api (NestJS), libs/platform/config and the OpenAPI export script"
+    },
+    "database": {
+      "factory": "./dist/generators/database/generator",
+      "schema": "./dist/generators/database/schema.json",
+      "description": "Create libs/platform/database (TypeORM on PostgreSQL or SQLite, migration targets)"
+    },
+    "redis": {
+      "factory": "./dist/generators/redis/generator",
+      "schema": "./dist/generators/redis/schema.json",
+      "description": "Create libs/platform/redis (ioredis client as a Nest module)"
+    },
+    "queue": {
+      "factory": "./dist/generators/queue/generator",
+      "schema": "./dist/generators/queue/schema.json",
+      "description": "Create libs/platform/queue (BullMQ); with in-process jobs, also the processors in apps/api"
+    },
+    "worker": {
+      "factory": "./dist/generators/worker/generator",
+      "schema": "./dist/generators/worker/schema.json",
+      "description": "Create apps/worker (NestJS app that runs the BullMQ processors)"
+    },
+    "storage": {
+      "factory": "./dist/generators/storage/generator",
+      "schema": "./dist/generators/storage/schema.json",
+      "description": "Create libs/platform/storage (S3 client module)"
+    },
+    "deploy": {
+      "factory": "./dist/generators/deploy/generator",
+      "schema": "./dist/generators/deploy/schema.json",
+      "description": "Create appspec.yml and deploy/ scripts (AWS CodeDeploy to EC2, pm2)"
     }
   }
 }

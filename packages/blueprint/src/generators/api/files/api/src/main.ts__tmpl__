@@ -1,0 +1,64 @@
+import './instrument';
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
+import type { Env } from '<%= scope %>/platform-config';
+import { AppModule } from './app/app.module';
+import { configureRouting, corsOptions } from './bootstrap';
+import { setupSwagger } from './openapi';
+
+/** Tells Nx the server is up (the serve target's `readyWhen` signal). No-op outside Nx. */
+async function emitNxReadySignal(server: unknown): Promise<void> {
+  if (!process.env['NX_READY_SIGNAL_SOCKET']) return;
+  try {
+    // Function keeps TypeScript and bundlers from rewriting or bundling the import.
+    const load = new Function('s', 'return import(s)') as (
+      s: string,
+    ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
+    (await load('@nx/js/ready-signal')).emitReadySignal(server);
+  } catch {
+    // @nx/js is not installed (a deployed build).
+  }
+}
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
+  app.useLogger(app.get(Logger));
+
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  const port = config.get('PORT', { infer: true });
+  const isProduction = config.get('NODE_ENV', { infer: true }) === 'production';
+  const swagger =
+    !isProduction || config.get('SWAGGER_ENABLED', { infer: true });
+
+  // The development tools served from this process (Swagger UI<% if (inProcessJobs) { %>, Bull Board<% } %>) need
+  // inline scripts, which helmet's content security policy blocks. Production
+  // keeps the full policy.
+  app.use(helmet({ contentSecurityPolicy: isProduction ? undefined : false }));
+  app.enableCors(corsOptions(config.get('CORS_ORIGINS', { infer: true })));
+  configureRouting(app);
+  // SIGTERM closes the HTTP server and every module's connections<% if (inProcessJobs) { %>; job
+  // processors stop taking work and wait for their active jobs<% } %>.
+  app.enableShutdownHooks();
+  if (swagger) setupSwagger(app);
+
+  await app.listen(port);
+  await emitNxReadySignal(app.getHttpServer());
+  app
+    .get(Logger)
+    .log(
+      `API listening on :${port} (/v1${swagger ? ', docs at /docs' : ''})`,
+    );
+}
+
+bootstrap().catch((error: unknown) => {
+  // Nest reports its own startup failures (a bad environment, an unreachable
+  // dependency) and exits. This is for anything else, such as the port being taken.
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

@@ -1,0 +1,66 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { OpenAPIObject } from '@nestjs/swagger';
+import { AppModule } from './app/app.module';
+import { configureRouting } from './bootstrap';
+import { buildOpenApiDocument } from './openapi';
+
+// The config module validates process.env when the app module is imported, so
+// the variables are set before the imports above run.
+vi.hoisted(() => {
+  process.env['LOG_LEVEL'] = 'silent';
+<% if (postgres) { %>  process.env['DATABASE_URL'] = 'postgres://spec:spec@localhost:5432/spec';
+<% } %><% if (redis) { %>  process.env['REDIS_URL'] = 'redis://localhost:6379';
+<% } %>});
+
+type Operation = { operationId?: string; tags?: string[] };
+
+/**
+ * The document the API client is generated from, read from the real module
+ * graph in preview mode: routes are scanned, nothing is instantiated and
+ * nothing connects<% if (hasDatabase || redis) { %> to <%= [hasDatabase ? 'the database' : null, redis ? 'Redis' : null].filter(Boolean).join(' or ') %><% } %>.
+ */
+describe('OpenAPI document', () => {
+  let document: OpenAPIObject;
+
+  beforeAll(async () => {
+    const app = await NestFactory.create(AppModule, {
+      preview: true,
+      abortOnError: false,
+      logger: false,
+    });
+    configureRouting(app);
+    document = buildOpenApiDocument(app);
+    await app.close();
+  });
+
+  it('lists the v1 routes and leaves the health probes out', () => {
+    expect(Object.keys(document.paths).sort()).toEqual([
+      '/v1/items',
+      '/v1/items/{id}',
+    ]);
+  });
+
+  it('uses the controller method name as the operation id', () => {
+    const items = document.paths['/v1/items'] as {
+      get: Operation;
+      post: Operation;
+    };
+    const item = document.paths['/v1/items/{id}'] as { get: Operation };
+    expect(items.get.operationId).toBe('listItems');
+    expect(items.post.operationId).toBe('createItem');
+    expect(item.get.operationId).toBe('getItem');
+    expect(items.get.tags).toEqual(['items']);
+  });
+
+  it('describes the DTOs and the error envelope', () => {
+    const schemas = document.components?.schemas ?? {};
+    expect(Object.keys(schemas).sort()).toEqual([
+      'ApiErrorBodyDto',
+      'ApiErrorDto',
+      'CreateItemDto',
+      'ItemDto',
+    ]);
+    expect(document.components?.securitySchemes).toBeUndefined();
+  });
+});

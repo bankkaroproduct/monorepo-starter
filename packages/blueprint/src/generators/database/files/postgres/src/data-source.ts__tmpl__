@@ -1,0 +1,22 @@
+/**
+ * The data source of the TypeORM CLI (the `migration:*` targets). The app does
+ * not use this file: it connects through DatabaseModule.
+ */
+import { extname, join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { dataSourceOptions } from './lib/data-source-options';
+
+const url = process.env['DATABASE_URL'];
+if (!url) {
+  throw new Error('DATABASE_URL is not set (define it in the repo-root .env)');
+}
+
+// Migrations are discovered by glob, never listed by hand. Matching the
+// running file's extension makes src (.ts) and dist (.js) both work and skips .d.ts.
+const extension = extname(__filename);
+
+export default new DataSource({
+  ...dataSourceOptions(url),
+  migrations: [join(__dirname, 'migrations', `*${extension}`)],
+  migrationsTransactionMode: 'each',
+});

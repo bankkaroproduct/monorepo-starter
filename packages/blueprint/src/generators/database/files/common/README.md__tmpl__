@@ -1,0 +1,31 @@
+# platform-database
+
+TypeORM on <%= postgres ? 'PostgreSQL (`pg`, `DATABASE_URL`)' : 'SQLite (`better-sqlite3`, `SQLITE_PATH`)' %>.
+
+- `DatabaseModule` connects the app. It never synchronises the schema and never runs migrations.
+- `BaseEntity` gives every table a UUID primary key and `created_at` / `updated_at`<%= postgres ? ' (`timestamptz`)' : '' %>.
+- `SnakeNamingStrategy` maps `camelCase` properties to `snake_case` columns.
+- Entities live in `src/lib/entities` and are listed in `ALL_ENTITIES`; migrations live in `src/migrations`.
+
+## Schema changes
+
+Schema changes are TypeORM migrations, and nothing else: no `synchronize`, no raw SQL runner.
+
+```sh
+pnpm nx run platform-database:migration:generate --name=AddSomething   # diff entities against the database
+pnpm nx run platform-database:migration:create --name=BackfillSomething # empty migration
+pnpm nx run platform-database:migration:run
+pnpm nx run platform-database:migration:revert
+pnpm nx run platform-database:migration:show
+```
+
+The targets run from the repo root and read `.env` there.
+
+- Migrations run once, in the deploy step, before the new app version starts. No app instance runs them at startup.
+- Change the schema in three steps: expand (add, nullable or defaulted), backfill, contract (remove). Each step is its own deploy.
+- A migration that has shipped is never edited. Write a new one.
+<% if (sqlite) { %>
+## SQLite
+
+One API process per file, and no separate worker app: SQLite has a single writer. `migration:run` copies the database file to `<file>.<timestamp>.bak` before it applies anything; delete old copies when they are no longer needed.
+<% } %>

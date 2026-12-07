@@ -1,0 +1,55 @@
+import 'reflect-metadata';
+import {
+  HealthCheckService,
+<% if (hasDatabase) { %>  TypeOrmHealthIndicator,
+<% } %>} from '@nestjs/terminus';
+import { Test } from '@nestjs/testing';
+import { RedisHealthIndicator } from '<%= scope %>/platform-redis';
+import { HealthController } from './health.controller';
+
+describe('HealthController', () => {
+  const check = vi.fn(async (indicators: (() => Promise<unknown>)[]) => ({
+    status: 'ok',
+    details: Object.assign(
+      {},
+      ...(await Promise.all(indicators.map((run) => run()))),
+    ),
+  }));
+<% if (hasDatabase) { %>  const databasePing = vi
+    .fn()
+    .mockResolvedValue({ database: { status: 'up' } });
+<% } %>  const redisPing = vi.fn().mockResolvedValue({ redis: { status: 'up' } });
+
+  const controller = async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [
+        { provide: HealthCheckService, useValue: { check } },
+<% if (hasDatabase) { %>        {
+          provide: TypeOrmHealthIndicator,
+          useValue: { pingCheck: databasePing },
+        },
+<% } %>        { provide: RedisHealthIndicator, useValue: { pingCheck: redisPing } },
+      ],
+    }).compile();
+    return moduleRef.get(HealthController);
+  };
+
+  it('is live without checking any dependency', async () => {
+    await expect((await controller()).live()).resolves.toEqual({
+      status: 'ok',
+      details: {},
+    });
+  });
+
+  it('is ready when every dependency answers', async () => {
+    await expect((await controller()).ready()).resolves.toEqual({
+      status: 'ok',
+      details: {
+<% if (hasDatabase) { %>        database: { status: 'up' },
+<% } %>        redis: { status: 'up' },
+      },
+    });
+    expect(redisPing).toHaveBeenCalledWith('redis');
+  });
+});

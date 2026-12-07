@@ -1,0 +1,30 @@
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import {
+  configureRouting,
+  corsOptions,
+  GLOBAL_PREFIX,
+  UNPREFIXED_ROUTES,
+} from './bootstrap';
+
+describe('corsOptions', () => {
+  it('allows exactly the configured origins', () => {
+    const origins = ['http://localhost:4200', 'https://app.example.test'];
+    expect(corsOptions(origins).origin).toEqual(origins);
+  });
+});
+
+describe('configureRouting', () => {
+  it('prefixes every route with v1 except the health probes, and validates globally', () => {
+    const app = { setGlobalPrefix: vi.fn(), useGlobalPipes: vi.fn() };
+    configureRouting(app as unknown as INestApplication);
+
+    expect(GLOBAL_PREFIX).toBe('v1');
+    expect(app.setGlobalPrefix).toHaveBeenCalledWith('v1', {
+      exclude: UNPREFIXED_ROUTES,
+    });
+    expect(UNPREFIXED_ROUTES).toEqual(
+      expect.arrayContaining(['health/live', 'health/ready']),
+    );
+    expect(app.useGlobalPipes.mock.calls[0][0]).toBeInstanceOf(ValidationPipe);
+  });
+});

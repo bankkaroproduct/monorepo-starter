@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { dataSourceOptions } from './data-source-options';
+
+/**
+ * Connects the app to PostgreSQL. Never runs migrations and never synchronises
+ * the schema; changes go through the migration targets (see README). Requires
+ * the global ConfigModule. The connection pool closes on application shutdown.
+ */
+@Module({
+  imports: [
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        ...dataSourceOptions(config.getOrThrow<string>('DATABASE_URL')),
+        autoLoadEntities: false,
+        poolSize: 10,
+        connectTimeoutMS: 10_000,
+        extra: {
+          idleTimeoutMillis: 30_000,
+          connectionTimeoutMillis: 10_000,
+        },
+      }),
+    }),
+  ],
+  exports: [TypeOrmModule],
+})
+export class DatabaseModule {}

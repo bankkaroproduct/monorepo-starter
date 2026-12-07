@@ -1,0 +1,9 @@
+import { Column, Entity } from 'typeorm';
+import { BaseEntity } from './base.entity';
+
+/** Example entity behind the API's example `items` resource. Replace it with the project's own. */
+@Entity('item')
+export class ItemEntity extends BaseEntity {
+  @Column({ type: 'varchar', length: 120 })
+  name!: string;
+}
