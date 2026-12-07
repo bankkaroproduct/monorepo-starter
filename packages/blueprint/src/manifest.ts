@@ -40,7 +40,7 @@ const NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export function resolveManifest(input: ManifestInput): Manifest {
   if (!NAME_PATTERN.test(input.name)) {
     throw new Error(
-      `Project name "${input.name}" must be lowercase kebab-case, for example "travel-service".`,
+      `Project name "${input.name}" must be lowercase kebab-case, for example "my-project".`,
     );
   }
 

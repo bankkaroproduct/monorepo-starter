@@ -55,6 +55,19 @@ describe('preset generator', () => {
     );
   });
 
+  it('keeps the scaffold log and ignores env files when run again', async () => {
+    await presetGenerator(tree, { name: 'site', marketing: true });
+    tree.write('docs/development/scaffold-commands.md', 'kept\n');
+    await presetGenerator(tree, { name: 'site', marketing: true });
+
+    expect(tree.read('docs/development/scaffold-commands.md', 'utf-8')).toBe(
+      'kept\n',
+    );
+    const ignore = tree.read('.gitignore', 'utf-8') ?? '';
+    expect(ignore.match(/^\.env$/gm)).toHaveLength(1);
+    expect(ignore).toContain('!.env.example');
+  });
+
   it('uses a file path instead of a container for SQLite', async () => {
     await presetGenerator(tree, {
       name: 'light',
