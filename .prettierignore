@@ -3,4 +3,5 @@
 /coverage
 /.nx/cache
 /.nx/workspace-data
-.nx/self-healing
+.nx/self-healingpnpm-lock.yaml
+**/generators/**/files/**
