@@ -1,0 +1,87 @@
+/**
+ * The fetch mutator every Orval-generated function calls.
+ *
+ * Configure it once when the app starts: `configureApiClient({ baseUrl })`.
+ * It uses only `fetch`, `Headers` and `Response`, so the same package runs in a
+ * browser and in React Native.
+ */
+
+type MaybePromise<T> = T | Promise<T>;
+
+export interface ApiClientConfig {
+  /** Where the API is served, for example `http://localhost:3000`. Generated paths start with `/`. */
+  baseUrl: string;
+  /** The bearer token to send, read on every request. Return nothing when signed out. */
+  getToken?: () => MaybePromise<string | null | undefined>;
+  /** Called after a 401 response, so the app can drop its session. */
+  onUnauthorized?: () => void;
+  /** Passed to `fetch`. Set `include` when the API authenticates with cookies. */
+  credentials?: RequestInit['credentials'];
+}
+
+let config: ApiClientConfig = { baseUrl: '' };
+
+export function configureApiClient(next: ApiClientConfig): void {
+  config = { ...next, baseUrl: next.baseUrl.replace(/\/+$/, '') };
+}
+
+/** Thrown for every response outside 2xx. `body` is the parsed error payload. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly statusText: string,
+    public readonly body: unknown,
+    public readonly url: string,
+  ) {
+    super(`API request failed: ${status} ${statusText} (${url})`);
+    this.name = 'ApiError';
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  if ([204, 205, 304].includes(response.status)) return undefined;
+  const text = await response.text();
+  if (!text) return undefined;
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('json')) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Resolves with `{ data, status, headers }` (the shape Orval's fetch client types)
+ * for a 2xx response and throws {@link ApiError} otherwise.
+ */
+export async function customFetch<T>(
+  url: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const fullUrl = `${config.baseUrl}${url}`;
+  const headers = new Headers(options.headers);
+  const token = await config.getToken?.();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(fullUrl, {
+    ...options,
+    headers,
+    ...(config.credentials ? { credentials: config.credentials } : {}),
+  });
+  const data = await parseBody(response);
+
+  if (!response.ok) {
+    if (response.status === 401) config.onUnauthorized?.();
+    throw new ApiError(response.status, response.statusText, data, fullUrl);
+  }
+  return { data, status: response.status, headers: response.headers } as T;
+}
+
+export default customFetch;

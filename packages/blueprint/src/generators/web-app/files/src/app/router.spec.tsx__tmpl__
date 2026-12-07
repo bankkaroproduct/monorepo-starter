@@ -1,0 +1,28 @@
+import { render, screen } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter } from 'react-router';
+import { routes } from './router';
+
+describe('router', () => {
+  it('renders the home page inside the layout', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+
+    render(<RouterProvider router={router} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '<%= title %>' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it('renders the not-found page for an unknown address', async () => {
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/does-not-exist'],
+    });
+
+    render(<RouterProvider router={router} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Page not found' }),
+    ).toBeTruthy();
+  });
+});

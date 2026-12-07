@@ -1,0 +1,23 @@
+//@ts-check
+
+// The design system is consumed as TypeScript source, so a component edit shows up
+// without a build. Vite apps do this with the `<%= condition %>` export condition;
+// Turbopack has no setting for custom conditions, so the entry point is aliased here.
+<% if (hasApi) { %>//
+// <%= apiClient %> is not aliased: its source uses `.js` import specifiers (Node ESM),
+// which Turbopack does not map back to `.ts` files. This app reads its built output
+// instead; the `dev` and `build` targets build it first.
+<% } %>const sourcePackages = {
+  '<%= designSystem %>': '../../<%= designSystemRoot %>/src/index.ts',
+};
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  poweredByHeader: false,
+  transpilePackages: Object.keys(sourcePackages),
+  turbopack: {
+    resolveAlias: sourcePackages,
+  },
+};
+
+module.exports = nextConfig;

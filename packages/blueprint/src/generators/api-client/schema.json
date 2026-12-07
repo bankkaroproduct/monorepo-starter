@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintApiClient",
+  "title": "Generate packages/api-client (Orval React Query hooks)",
+  "description": "Reads blueprint.json. Creates the typed API client package, the root orval.config.ts and the api-client:generate / api-client:check scripts.",
+  "type": "object",
+  "properties": {
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the generated files.",
+      "default": false
+    },
+    "skipGenerate": {
+      "type": "boolean",
+      "description": "Do not run Orval after the install. The package does not compile until `pnpm api-client:generate` has run.",
+      "default": false
+    }
+  },
+  "required": []
+}

@@ -1,0 +1,44 @@
+# <%= importPath %>
+
+The design system for this project's web apps. It starts empty on purpose: there is no shared company design system, so each project builds its own here.
+
+**Every component and every icon the web apps render is built in this package and exported from `src/index.ts`.** Apps do not define their own buttons, inputs or icons, and do not install UI or icon libraries themselves. If a library is needed, it is added here and wrapped, so there is one place to restyle it.
+
+## What is here
+
+| Path                     | Purpose                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `src/styles/theme.css`   | Design tokens in a Tailwind `@theme` block: colours, radius, typeface. A neutral starter set |
+| `src/styles/styles.css`  | The stylesheet apps import. Brings Tailwind and the theme                                |
+| `src/lib/cn.ts`          | `cn()`: joins class names and resolves Tailwind conflicts                                |
+| `src/foundations/`       | Storybook pages that show the tokens. Not shipped to apps                                |
+| `.storybook/`            | Storybook (React, Vite)                                                                  |
+
+Tailwind is configured in CSS only. There is no `tailwind.config` file; add tokens to `theme.css`.
+
+## Use in an app
+
+```css
+/* the app's styles.css */
+@import '<%= importPath %>/styles.css';
+@source './';
+```
+
+```tsx
+import { cn } from '<%= importPath %>';
+```
+
+## Add a component
+
+1. Create `src/components/<name>/<name>.tsx`, styled with the tokens (`bg-primary`, `rounded-md`, …).
+2. Add `<name>.stories.tsx` beside it with the title `Components/<Name>`.
+3. Export it from `src/index.ts`.
+
+## Commands
+
+```sh
+pnpm nx storybook design-system        # browse the tokens and components
+pnpm nx build-storybook design-system  # static Storybook
+pnpm nx test design-system
+pnpm nx build design-system
+```

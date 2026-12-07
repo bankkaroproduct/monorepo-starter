@@ -7,3 +7,29 @@ pnpm dlx create-nx-workspace@24.1.1 monorepo-starter --preset=ts --pm=pnpm --for
 pnpm add -Dw @nx/plugin@24.1.0 @nx/eslint@24.1.0 @nx/vitest@24.1.0
 pnpm nx g @nx/plugin:plugin packages/blueprint --name=blueprint --linter=eslint --unitTestRunner=vitest --e2eTestRunner=none --tags=scope:tooling,type:plugin
 ```
+
+## Web generators
+
+The `api-client`, `design-system-web`, `web-app` and `marketing` generators call these Nx generators (through their programmatic API, with the same options as the commands below) and then replace or add source files from their templates.
+
+```sh
+# api-client
+pnpm nx g @nx/js:library packages/api-client --name=api-client --importPath=@<scope>/api-client --bundler=tsc --linter=eslint --unitTestRunner=vitest --testEnvironment=node --tags=scope:shared,type:lib --minimal
+# design-system-web
+pnpm nx g @nx/react:library packages/design-system/web --name=design-system --importPath=@<scope>/design-system --bundler=vite --compiler=swc --linter=eslint --unitTestRunner=vitest --style=css --component=false --tags=scope:web,type:ui
+pnpm nx g @nx/storybook:configuration design-system --uiFramework=@storybook/react-vite --interactionTests=false
+# web-app (name is platform or admin; port 4200 or 4201)
+pnpm nx g @nx/react:application apps/<name> --name=<name> --bundler=vite --compiler=swc --linter=eslint --unitTestRunner=vitest --e2eTestRunner=none --style=css --routing=false --port=<port> --tags=scope:web,type:app
+# marketing
+pnpm nx g @nx/next:application apps/marketing --name=marketing --appDir --src --linter=eslint --unitTestRunner=vitest --e2eTestRunner=none --style=css --tags=scope:web,type:app
+```
+
+Manual fixes the generators apply on top, and why:
+
+- The `ts` preset template names the root package `@org/source`. Each web generator renames it and the `customConditions` entry in `tsconfig.base.json` to `@<scope>/source` before calling Nx, because Nx derives the export condition of new packages from the root package name.
+- Nx writes some files unformatted (the ESLint configs are built from an AST), so each generator formats once before applying its exact-string edits. An edit whose anchor is missing throws; that is how a change in an Nx template is noticed.
+- Nx only installs when the root `package.json` changed. The generators always install, because `workspace:*` dependencies added to an app are linked by the install.
+- Versions Nx writes are replaced with the ones in `src/versions/web.ts`.
+- `apps/<name>/tsconfig.app.json` and `apps/marketing/tsconfig.json` get the project references `nx sync` would write (a `tsconfig.lib.json` path for the former, the project directory for the latter).
+- Next.js (Turbopack) has no setting for custom export conditions. The marketing app aliases the design system to its source in `next.config.js`. It reads the API client from its built output, because Turbopack does not map the `.js` import specifiers in that package's source back to `.ts` files; the `dev` target therefore depends on `^build`.
+- Storybook 11 is outside the peer range of `@nx/storybook` 24.1 (`<11`). The inferred `storybook` and `build-storybook` targets work; pnpm prints a peer warning.

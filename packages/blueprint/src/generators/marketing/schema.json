@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintMarketing",
+  "title": "Generate apps/marketing (Next.js, search-indexed site)",
+  "description": "Reads blueprint.json. Creates a Next.js App Router site with Tailwind, the project's design system, metadata, sitemap and robots. Run design-system-web (and api-client, when there is an API) first.",
+  "type": "object",
+  "properties": {
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the generated files.",
+      "default": false
+    }
+  },
+  "required": []
+}

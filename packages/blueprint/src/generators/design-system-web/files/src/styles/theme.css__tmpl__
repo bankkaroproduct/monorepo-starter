@@ -1,0 +1,44 @@
+/* Design tokens. A neutral starter set: replace the values with the project's brand.
+   Imported by styles.css (what apps import) and by .storybook/storybook.css. It never
+   imports Tailwind itself, so each entry point decides what Tailwind scans.
+
+   `static` keeps every variable in the output even when no utility class uses it, so
+   components can read tokens directly (`var(--color-primary)`).
+
+   Each `--color-*` token becomes utilities (`bg-primary`, `text-muted-foreground`,
+   `border-border`), each `--radius-*` a `rounded-*` class, and `--font-sans` is `font-sans`. */
+@theme static {
+  /* Typeface */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+
+  /* Surfaces and text */
+  --color-background: oklch(1 0 0);
+  --color-foreground: oklch(0.2 0 0);
+  --color-muted: oklch(0.965 0 0);
+  --color-muted-foreground: oklch(0.5 0 0);
+  --color-border: oklch(0.9 0 0);
+
+  /* Actions */
+  --color-primary: oklch(0.25 0 0);
+  --color-primary-foreground: oklch(0.985 0 0);
+
+  /* Feedback */
+  --color-success: oklch(0.55 0.14 150);
+  --color-warning: oklch(0.75 0.15 80);
+  --color-danger: oklch(0.55 0.2 27);
+
+  /* Corners */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+}

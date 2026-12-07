@@ -1,0 +1,27 @@
+import { cn } from '<%= designSystem %>';
+import { siteDescription, siteName } from '../lib/site';
+<% if (hasApi) { %>import { ApiStatus } from './api-status';
+<% } %>
+/**
+ * The home page. It is a server component: it is rendered to HTML on the server, which
+ * is what search engines index. It is written with plain elements because the design
+ * system starts empty; build the real sections there, then use them here.
+ */
+export default function HomePage() {
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-24">
+      <h1 className="text-4xl font-semibold tracking-tight">{siteName}</h1>
+      <p className="text-lg text-muted-foreground">{siteDescription}</p>
+      <p
+        className={cn(
+          'rounded-lg border border-border bg-muted p-4 text-sm',
+          'text-muted-foreground',
+        )}
+      >
+        Edit <code>src/app/page.tsx</code> to change this page, and{' '}
+        <code>src/lib/site.ts</code> to change the site name and description.
+      </p>
+<% if (hasApi) { %>      <ApiStatus />
+<% } %>    </main>
+  );
+}

@@ -4,6 +4,26 @@
       "factory": "./dist/generators/preset/generator",
       "schema": "./dist/generators/preset/schema.json",
       "description": "Scaffold a workspace to the company standard from a set of answers"
+    },
+    "api-client": {
+      "factory": "./dist/generators/api-client/generator",
+      "schema": "./dist/generators/api-client/schema.json",
+      "description": "Generate packages/api-client: Orval React Query hooks, the fetch mutator and the contract freshness check"
+    },
+    "design-system-web": {
+      "factory": "./dist/generators/design-system-web/generator",
+      "schema": "./dist/generators/design-system-web/schema.json",
+      "description": "Generate packages/design-system/web: Tailwind theme tokens and Storybook, no components"
+    },
+    "web-app": {
+      "factory": "./dist/generators/web-app/generator",
+      "schema": "./dist/generators/web-app/schema.json",
+      "description": "Generate a React single-page app on Vite: apps/platform or apps/admin"
+    },
+    "marketing": {
+      "factory": "./dist/generators/marketing/generator",
+      "schema": "./dist/generators/marketing/schema.json",
+      "description": "Generate apps/marketing: a Next.js App Router site with metadata, sitemap and robots"
     }
   }
 }

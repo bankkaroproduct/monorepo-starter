@@ -1,0 +1,36 @@
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+
+import type { StorybookConfig } from '@storybook/react-vite';
+
+const config: StorybookConfig = {
+  stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],
+  addons: [],
+  core: { disableTelemetry: true },
+  framework: {
+    name: getAbsolutePath('@storybook/react-vite'),
+    options: {
+      builder: {
+        // Shares plugins with the library build, including @tailwindcss/vite.
+        viteConfigPath: 'vite.config.mts',
+      },
+    },
+  },
+  async viteFinal(viteConfig) {
+    // Declaration emit is only needed for the library build.
+    viteConfig.plugins = (viteConfig.plugins ?? []).flat().filter((plugin) => {
+      const name =
+        plugin && typeof plugin === 'object' && 'name' in plugin
+          ? plugin.name
+          : '';
+      return !/dts/i.test(String(name));
+    });
+    return viteConfig;
+  },
+};
+
+function getAbsolutePath(value: string): string {
+  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));
+}
+
+export default config;

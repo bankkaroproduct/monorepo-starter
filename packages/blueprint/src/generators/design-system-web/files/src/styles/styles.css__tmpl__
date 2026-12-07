@@ -1,0 +1,11 @@
+/* Apps import this file once: `@import '<%= importPath %>/styles.css';`
+   It brings Tailwind and the theme. Automatic source detection is off, so each consumer
+   scans only what it lists; the design system lists its own components here. */
+@import 'tailwindcss' source(none);
+@import './theme.css';
+
+@source '../';
+@source not '../**/*.stories.tsx';
+@source not '../**/*.spec.tsx';
+@source not '../**/*.spec.ts';
+@source not '../foundations';

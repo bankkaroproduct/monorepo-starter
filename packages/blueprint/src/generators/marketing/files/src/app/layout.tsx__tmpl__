@@ -1,0 +1,33 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { siteDescription, siteName, siteUrl } from '../lib/site';
+<% if (hasApi) { %>import { Providers } from './providers';
+<% } %>import './globals.css';
+
+// Defaults for every page. A page overrides them by exporting its own `metadata`;
+// its title is placed into the template below.
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: { default: siteName, template: `%s | ${siteName}` },
+  description: siteDescription,
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    siteName,
+    title: siteName,
+    description: siteDescription,
+    url: '/',
+  },
+  twitter: { card: 'summary_large_image' },
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+<% if (hasApi) { %>        <Providers>{children}</Providers>
+<% } else { %>        {children}
+<% } %>      </body>
+    </html>
+  );
+}

@@ -1,0 +1,4 @@
+// <%= importPath %>: the project's design system.
+// Import the stylesheet once in each app: `@import '<%= importPath %>/styles.css';`
+// Export every component and icon from here; apps take UI from this package only.
+export { cn } from './lib/cn';

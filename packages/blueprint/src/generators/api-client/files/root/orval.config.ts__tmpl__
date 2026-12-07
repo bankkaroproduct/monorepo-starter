@@ -1,0 +1,31 @@
+import { defineConfig } from 'orval';
+
+/**
+ * Generates <%= scope %>/api-client from the API's OpenAPI document.
+ * Run it through `pnpm api-client:generate`; CI runs `pnpm api-client:check`.
+ */
+export default defineConfig({
+  api: {
+    input: { target: './packages/api-client/openapi.json' },
+    output: {
+      mode: 'tags-split',
+      client: 'react-query',
+      httpClient: 'fetch',
+      target: './packages/api-client/src/generated',
+      schemas: {
+        path: './packages/api-client/src/generated/model',
+        mode: 'single',
+      },
+      clean: true,
+      formatter: 'prettier',
+      tsconfig: './packages/api-client/tsconfig.lib.json',
+      override: {
+        mutator: {
+          path: './packages/api-client/src/mutator.ts',
+          name: 'customFetch',
+        },
+        query: { version: 5 },
+      },
+    },
+  },
+});

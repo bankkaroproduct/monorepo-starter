@@ -1,0 +1,35 @@
+import { useEffect } from 'react';
+import { Link, useRouteError } from 'react-router';
+import * as Sentry from '@sentry/react';
+
+/** Shown when a route fails to load or throws while rendering. */
+export function RouteError() {
+  const error = useRouteError();
+
+  useEffect(() => {
+    // A no-op when Sentry has no DSN (see ../instrument.ts).
+    Sentry.captureException(error);
+  }, [error]);
+
+  return (
+    <div role="alert" className="flex flex-col gap-3 p-6 font-sans">
+      <h1 className="text-xl font-semibold text-foreground">
+        Something went wrong
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        Reload the page. If it keeps happening, tell the team.
+      </p>
+    </div>
+  );
+}
+
+export function NotFound() {
+  return (
+    <div className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold">Page not found</h1>
+      <Link to="/" className="text-sm text-primary underline">
+        Back to home
+      </Link>
+    </div>
+  );
+}

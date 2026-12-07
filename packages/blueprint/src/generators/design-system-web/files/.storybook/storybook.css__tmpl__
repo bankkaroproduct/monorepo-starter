@@ -1,0 +1,6 @@
+/* Storybook's entry: the same theme as src/styles/styles.css, but scanning stories and
+   foundations too (styles.css leaves them out of what apps ship). */
+@import 'tailwindcss' source(none);
+@import '../src/styles/theme.css';
+
+@source '../src';

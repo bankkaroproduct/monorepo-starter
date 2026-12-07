@@ -1,0 +1,37 @@
+import type { RouteObject } from 'react-router';
+import { AppLayout } from './app-layout';
+import { NotFound, RouteError } from './route-error';
+
+/**
+ * The route tree. Every page is a lazy route: its code is a separate chunk, loaded when
+ * the route is first visited. The layout, the error screens and the router itself are
+ * all that ship in the first chunk.
+ *
+ * To add a page: create `src/pages/<name>.tsx` and add a `lazy` route for it here.
+ * No route is guarded; authentication is added per project.
+ */
+export const routes: RouteObject[] = [
+  {
+    element: <AppLayout />,
+    errorElement: <RouteError />,
+    // Shown on a first load while the first page's chunk is on its way.
+    hydrateFallbackElement: (
+      <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+    ),
+    children: [
+      {
+        index: true,
+        lazy: async () => ({
+          Component: (await import('../pages/home')).HomePage,
+        }),
+      },
+      {
+        path: 'status',
+        lazy: async () => ({
+          Component: (await import('../pages/status')).StatusPage,
+        }),
+      },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+];
