@@ -1,0 +1,103 @@
+name: Update versions
+
+# Weekly: move the version catalog to the latest stable releases, prove the
+# bump against the profile matrix, and open a pull request only if it passes.
+# If the matrix fails, this workflow fails and no pull request is opened.
+
+on:
+  schedule:
+    - cron: '0 3 * * 1' # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-versions
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Update the catalog
+        run: pnpm update-versions | tee "$RUNNER_TEMP/summary.txt"
+
+      - id: diff
+        run: |
+          if git diff --quiet -- packages/blueprint/src/versions; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff -- packages/blueprint/src/versions > "$RUNNER_TEMP/versions.patch"
+          fi
+
+      - uses: actions/upload-artifact@v5
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: versions-patch
+          path: |
+            ${{ runner.temp }}/versions.patch
+            ${{ runner.temp }}/summary.txt
+
+  matrix:
+    needs: bump
+    if: needs.bump.outputs.changed == 'true'
+    uses: ./.github/workflows/profiles.yml
+    with:
+      patch-artifact: versions-patch
+
+  propose:
+    # Runs only when every profile passed with the new versions.
+    needs: [bump, matrix]
+    if: needs.bump.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: versions-patch
+          path: ${{ runner.temp }}/patch
+
+      - run: git apply "$RUNNER_TEMP/patch/versions.patch"
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: chore/update-versions
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --force-create "$BRANCH"
+          git commit --all --message "Update the version catalog to latest stable"
+          git push --force origin "$BRANCH"
+          {
+            echo "Weekly version catalog update. Every profile in the matrix passed with these versions."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/patch/summary.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --base "${{ github.event.repository.default_branch }}" \
+              --title "Update the version catalog to latest stable" --body-file "$RUNNER_TEMP/body.md"
+          fi
