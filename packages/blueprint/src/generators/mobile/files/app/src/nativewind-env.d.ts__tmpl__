@@ -1,1 +1,4 @@
 /// <reference types="nativewind/types" />
+
+// Metro handles the stylesheet import in main.tsx; TypeScript only needs to know it exists.
+declare module '*.css';
