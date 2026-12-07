@@ -1,0 +1,18 @@
+/**
+ * Semantic colours. A small neutral starter set: rename, extend or replace it
+ * with the project's own palette. Names describe the role, not the hue, so a
+ * rebrand changes values here and nothing else.
+ */
+export const colors = {
+  background: '#FFFFFF',
+  foreground: '#171717',
+  surface: '#F5F5F5',
+  border: '#E5E5E5',
+  muted: '#737373',
+  primary: '#171717',
+  'primary-foreground': '#FAFAFA',
+  danger: '#DC2626',
+  success: '#16A34A',
+} as const;
+
+export type ColorToken = keyof typeof colors;

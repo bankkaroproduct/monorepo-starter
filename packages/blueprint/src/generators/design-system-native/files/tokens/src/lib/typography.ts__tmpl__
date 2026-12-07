@@ -1,0 +1,28 @@
+/**
+ * Font families. Empty means the platform's system font; add the project's
+ * font names here once the font files are linked into the native projects.
+ */
+export const fontFamilies = {
+  sans: [] as readonly string[],
+} as const;
+
+/** Font size and line height in density-independent pixels. */
+export const fontSizes = {
+  xs: { size: 12, lineHeight: 16 },
+  sm: { size: 14, lineHeight: 20 },
+  base: { size: 16, lineHeight: 24 },
+  lg: { size: 18, lineHeight: 28 },
+  xl: { size: 20, lineHeight: 28 },
+  '2xl': { size: 24, lineHeight: 32 },
+  '3xl': { size: 30, lineHeight: 36 },
+} as const;
+
+export const fontWeights = {
+  regular: '400',
+  medium: '500',
+  semibold: '600',
+  bold: '700',
+} as const;
+
+export type FontSizeToken = keyof typeof fontSizes;
+export type FontWeightToken = keyof typeof fontWeights;

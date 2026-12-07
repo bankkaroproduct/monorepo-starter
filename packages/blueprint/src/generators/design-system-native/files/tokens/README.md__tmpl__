@@ -1,0 +1,15 @@
+# <%= scope %>/design-system-tokens
+
+Design tokens as plain TypeScript: colours, spacing, radius and typography. No
+React, no React Native, no Tailwind, so any package can read them.
+
+This is a small neutral starter set. It is meant to be replaced with the
+project's own values.
+
+`<%= scope %>/design-system-native` derives its NativeWind theme from these
+tokens when Tailwind loads its config. Change a value here and the classes
+(`bg-primary`, `p-4`, `rounded-lg`, `text-lg`) follow; nothing is copied.
+
+```sh
+pnpm nx test design-system-tokens
+```

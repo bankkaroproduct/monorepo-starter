@@ -1,0 +1,28 @@
+# <%= scope %>/design-system-native
+
+The project's React Native design system. It starts empty on purpose: there is
+no shared company design system, so components are built here per project.
+
+What is here:
+
+- `src/tailwind-preset.ts`: the NativeWind theme, derived from
+  `<%= scope %>/design-system-tokens` when Tailwind loads its config. Apps add
+  it to `presets` in their `tailwind.config.js`, after `nativewind/preset`.
+- `src/lib/Surface.tsx`: one trivial component that proves the wiring
+  (token → preset → class → native view). Keep it, replace it or delete it.
+
+Adding a component: create it under `src/lib`, style it with `className`, and
+export it from `src/index.ts`. The app's Tailwind `content` already includes
+this package's `src`, so new classes are picked up.
+
+```sh
+pnpm nx test design-system-native        # the preset is derived from the tokens
+pnpm nx typecheck design-system-native
+```
+
+## Storybook
+
+Not set up. Storybook for React Native runs components in a browser through
+React Native Web, and NativeWind and Reanimated each need a separate web
+build path there. Until that is proven for this stack, review components in
+the app itself.

@@ -1,0 +1,23 @@
+import { colors, fontSizes, radius, spacing } from '../index';
+
+describe('design tokens', () => {
+  it('uses six-digit hex colours', () => {
+    for (const value of Object.values(colors)) {
+      expect(value).toMatch(/^#[0-9A-F]{6}$/);
+    }
+  });
+
+  it('keeps numeric scales as plain numbers', () => {
+    const numbers = [
+      ...Object.values(spacing),
+      ...Object.values(radius),
+      ...Object.values(fontSizes).flatMap((font) => [
+        font.size,
+        font.lineHeight,
+      ]),
+    ];
+    for (const value of numbers) {
+      expect(Number.isFinite(value)).toBe(true);
+    }
+  });
+});

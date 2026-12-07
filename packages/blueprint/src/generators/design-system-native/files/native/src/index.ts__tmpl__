@@ -1,0 +1,2 @@
+export { Surface } from './lib/Surface';
+export type { SurfaceProps } from './lib/Surface';
