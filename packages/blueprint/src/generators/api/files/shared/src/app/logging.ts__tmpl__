@@ -1,0 +1,47 @@
+import { randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ConfigService } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
+import type { Env } from '<%= scope %>/platform-config';
+
+/** Never written to a log line. */
+export const REDACTED_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["proxy-authorization"]',
+  'res.headers["set-cookie"]',
+];
+
+/** Reuses the caller's `x-request-id`, or makes one, and returns it on the response. */
+export function requestId(req: IncomingMessage, res: ServerResponse): string {
+  const incoming = req.headers['x-request-id'];
+  const id = typeof incoming === 'string' && incoming ? incoming : randomUUID();
+  res.setHeader('x-request-id', id);
+  return id;
+}
+
+/** pino via nestjs-pino: JSON lines, pretty in development, one request id per request. */
+export const AppLoggerModule = LoggerModule.forRootAsync({
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<Env, true>) => {
+    const isDevelopment =
+      config.get('NODE_ENV', { infer: true }) === 'development';
+    return {
+      pinoHttp: {
+        level: config.get('LOG_LEVEL', { infer: true }),
+        genReqId: requestId,
+        redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
+        autoLogging: {
+          ignore: (req: IncomingMessage) =>
+            req.url?.startsWith('/health') ?? false,
+        },
+        transport: isDevelopment
+          ? {
+              target: 'pino-pretty',
+              options: { singleLine: true, colorize: true },
+            }
+          : undefined,
+      },
+    };
+  },
+});

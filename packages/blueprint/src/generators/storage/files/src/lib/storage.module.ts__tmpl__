@@ -1,0 +1,43 @@
+import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { S3Client } from '@aws-sdk/client-s3';
+import { StorageService } from './storage.service';
+
+/**
+ * Builds the service from the STORAGE_* variables. An absent key pair means
+ * the SDK's default credential chain (for example an instance role).
+ */
+export function createStorageService(
+  config: Pick<ConfigService, 'get' | 'getOrThrow'>,
+): StorageService {
+  const accessKeyId = config.get<string>('STORAGE_ACCESS_KEY_ID');
+  const secretAccessKey = config.get<string>('STORAGE_SECRET_ACCESS_KEY');
+  const client = new S3Client({
+    region: config.getOrThrow<string>('STORAGE_REGION'),
+    ...(accessKeyId && secretAccessKey
+      ? { credentials: { accessKeyId, secretAccessKey } }
+      : {}),
+  });
+  return new StorageService(client, config.get<string>('STORAGE_BUCKET'));
+}
+
+/** S3 object storage. Requires the global ConfigModule. Nothing connects until the first call. */
+@Module({
+  providers: [
+    {
+      provide: StorageService,
+      inject: [ConfigService],
+      useFactory: createStorageService,
+    },
+  ],
+  exports: [StorageService],
+})
+export class StorageModule implements OnModuleDestroy {
+  constructor(
+    @Inject(StorageService) private readonly storage: StorageService,
+  ) {}
+
+  onModuleDestroy(): void {
+    this.storage.close();
+  }
+}

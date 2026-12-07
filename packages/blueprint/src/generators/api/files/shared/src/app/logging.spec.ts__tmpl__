@@ -1,0 +1,37 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { REDACTED_PATHS, requestId } from './logging';
+
+const response = () => {
+  const setHeader = vi.fn();
+  return { res: { setHeader } as unknown as ServerResponse, setHeader };
+};
+
+describe('requestId', () => {
+  it('reuses the x-request-id the caller sent', () => {
+    const { res, setHeader } = response();
+    const req = {
+      headers: { 'x-request-id': 'abc-123' },
+    } as unknown as IncomingMessage;
+    expect(requestId(req, res)).toBe('abc-123');
+    expect(setHeader).toHaveBeenCalledWith('x-request-id', 'abc-123');
+  });
+
+  it('creates an id when the caller sent none', () => {
+    const { res, setHeader } = response();
+    const id = requestId({ headers: {} } as unknown as IncomingMessage, res);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(setHeader).toHaveBeenCalledWith('x-request-id', id);
+  });
+});
+
+describe('REDACTED_PATHS', () => {
+  it('covers the authorization and cookie headers', () => {
+    expect(REDACTED_PATHS).toEqual(
+      expect.arrayContaining([
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+      ]),
+    );
+  });
+});

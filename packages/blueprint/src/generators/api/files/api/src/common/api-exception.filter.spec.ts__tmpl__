@@ -1,0 +1,59 @@
+import {
+  BadRequestException,
+  NotFoundException,
+  type ArgumentsHost,
+} from '@nestjs/common';
+import { ApiExceptionFilter, toApiError } from './api-exception.filter';
+
+describe('toApiError', () => {
+  it('keeps the status of an HttpException and derives the code', () => {
+    expect(toApiError(new NotFoundException('Nothing here'))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Nothing here',
+    });
+  });
+
+  it('uses the code an exception carries', () => {
+    expect(
+      toApiError(
+        new NotFoundException({ code: 'ITEM_NOT_FOUND', message: 'No item' }),
+      ),
+    ).toEqual({ status: 404, code: 'ITEM_NOT_FOUND', message: 'No item' });
+  });
+
+  it('joins validation messages', () => {
+    expect(
+      toApiError(new BadRequestException(['name is empty', 'name is long'])),
+    ).toEqual({
+      status: 400,
+      code: 'BAD_REQUEST',
+      message: 'name is empty; name is long',
+    });
+  });
+
+  it('hides the details of an unexpected error', () => {
+    expect(toApiError(new Error('connection string leaked'))).toEqual({
+      status: 500,
+      code: 'INTERNAL',
+      message: 'Internal server error',
+    });
+  });
+});
+
+describe('ApiExceptionFilter', () => {
+  it('answers with the error envelope', () => {
+    const json = vi.fn();
+    const status = vi.fn(() => ({ json }));
+    const host = {
+      switchToHttp: () => ({ getResponse: () => ({ status }) }),
+    } as unknown as ArgumentsHost;
+
+    new ApiExceptionFilter().catch(new NotFoundException('Nothing here'), host);
+
+    expect(status).toHaveBeenCalledWith(404);
+    expect(json).toHaveBeenCalledWith({
+      error: { code: 'NOT_FOUND', message: 'Nothing here' },
+    });
+  });
+});

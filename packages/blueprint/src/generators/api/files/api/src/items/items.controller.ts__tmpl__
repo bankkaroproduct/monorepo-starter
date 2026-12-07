@@ -1,0 +1,49 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
+import { ApiErrorDto } from '../common/api-error.dto';
+import { CreateItemDto } from './dto/create-item.dto';
+import { ItemDto } from './dto/item.dto';
+import { ItemsService } from './items.service';
+
+/** Thin by design: parse the request, call the service, return its result. */
+@ApiTags('items')
+@ApiTooManyRequestsResponse({ type: ApiErrorDto })
+@Controller('items')
+export class ItemsController {
+  constructor(private readonly items: ItemsService) {}
+
+  @Get()
+  @ApiOkResponse({ type: [ItemDto] })
+  listItems(): Promise<ItemDto[]> {
+    return this.items.list();
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: ItemDto })
+  @ApiBadRequestResponse({ type: ApiErrorDto })
+  @ApiNotFoundResponse({ type: ApiErrorDto })
+  getItem(@Param('id', ParseUUIDPipe) id: string): Promise<ItemDto> {
+    return this.items.get(id);
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: ItemDto })
+  @ApiBadRequestResponse({ type: ApiErrorDto })
+  createItem(@Body() input: CreateItemDto): Promise<ItemDto> {
+    return this.items.create(input);
+  }
+}

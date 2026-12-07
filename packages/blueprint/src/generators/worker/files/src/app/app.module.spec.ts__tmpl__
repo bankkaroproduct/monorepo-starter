@@ -1,0 +1,23 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+// The config module validates process.env when the app module is imported, so
+// the variables are set before the imports above run.
+vi.hoisted(() => {
+  process.env['LOG_LEVEL'] = 'silent';
+  process.env['REDIS_URL'] = 'redis://localhost:6379';
+<% if (postgres) { %>  process.env['DATABASE_URL'] = 'postgres://spec:spec@localhost:5432/spec';
+<% } %>});
+
+describe('AppModule', () => {
+  it('has a module graph Nest can resolve, without connecting to anything', async () => {
+    // Preview mode scans modules and routes but instantiates no provider.
+    const app = await NestFactory.create(AppModule, {
+      preview: true,
+      abortOnError: false,
+      logger: false,
+    });
+    await app.close();
+  });
+});

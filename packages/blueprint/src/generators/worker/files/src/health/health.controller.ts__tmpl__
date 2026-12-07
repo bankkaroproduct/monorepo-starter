@@ -1,0 +1,35 @@
+import { Controller, Get } from '@nestjs/common';
+import {
+  HealthCheck,
+  HealthCheckService,
+<% if (hasDatabase) { %>  TypeOrmHealthIndicator,
+<% } %>  type HealthCheckResult,
+} from '@nestjs/terminus';
+import { RedisHealthIndicator } from '<%= scope %>/platform-redis';
+
+/** Worker infra probes, served on WORKER_PORT. */
+@Controller('health')
+export class HealthController {
+  constructor(
+    private readonly health: HealthCheckService,
+<% if (hasDatabase) { %>    private readonly database: TypeOrmHealthIndicator,
+<% } %>    private readonly redis: RedisHealthIndicator,
+  ) {}
+
+  /** Liveness: the process is up and serving. No dependency checks, so an outage elsewhere never restarts it. */
+  @Get('live')
+  @HealthCheck()
+  live(): Promise<HealthCheckResult> {
+    return this.health.check([]);
+  }
+
+  /** Readiness: 200 when <%= hasDatabase ? 'the database and Redis answer' : 'Redis answers' %>, 503 otherwise. */
+  @Get('ready')
+  @HealthCheck()
+  ready(): Promise<HealthCheckResult> {
+    return this.health.check([
+<% if (hasDatabase) { %>      () => this.database.pingCheck('database', { timeout: 1500 }),
+<% } %>      () => this.redis.pingCheck('redis'),
+    ]);
+  }
+}

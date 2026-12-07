@@ -1,0 +1,27 @@
+import { scrubEvent } from './sentry-scrub';
+
+describe('scrubEvent', () => {
+  it('drops the request body, cookies and credential headers', () => {
+    const event = scrubEvent({
+      request: {
+        url: 'http://localhost/v1/items',
+        data: { name: 'secret' },
+        cookies: { session: 'abc' },
+        headers: {
+          Authorization: 'Bearer token',
+          cookie: 'session=abc',
+          'x-request-id': 'r-1',
+        },
+      },
+    });
+    expect(event.request).toEqual({
+      url: 'http://localhost/v1/items',
+      headers: { 'x-request-id': 'r-1' },
+    });
+  });
+
+  it('leaves an event without a request alone', () => {
+    const event = { message: 'boom', request: undefined };
+    expect(scrubEvent(event)).toEqual({ message: 'boom' });
+  });
+});

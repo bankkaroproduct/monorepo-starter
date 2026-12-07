@@ -1,0 +1,35 @@
+import { RedisThrottlerStorage } from './redis-throttler.storage';
+
+describe('RedisThrottlerStorage', () => {
+  it('runs one script per request and reports seconds', async () => {
+    const evaluate = vi.fn().mockResolvedValue([3, 41_500, 0, 0]);
+    const storage = new RedisThrottlerStorage({ eval: evaluate });
+
+    await expect(
+      storage.increment('1.2.3.4', 60_000, 120, 0, 'default'),
+    ).resolves.toEqual({
+      totalHits: 3,
+      timeToExpire: 42,
+      isBlocked: false,
+      timeToBlockExpire: 0,
+    });
+    expect(evaluate).toHaveBeenCalledWith(
+      expect.any(String),
+      2,
+      'throttle:default:1.2.3.4:hits',
+      'throttle:default:1.2.3.4:block',
+      60_000,
+      120,
+      60_000,
+    );
+  });
+
+  it('reports a blocked client', async () => {
+    const evaluate = vi.fn().mockResolvedValue([121, 10_000, 1, 60_000]);
+    const storage = new RedisThrottlerStorage({ eval: evaluate });
+
+    await expect(
+      storage.increment('1.2.3.4', 60_000, 120, 0, 'default'),
+    ).resolves.toMatchObject({ isBlocked: true, timeToBlockExpire: 60 });
+  });
+});

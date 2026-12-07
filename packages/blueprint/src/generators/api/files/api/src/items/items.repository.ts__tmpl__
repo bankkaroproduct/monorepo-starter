@@ -1,0 +1,25 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { ItemEntity } from '<%= scope %>/platform-database';
+
+/** The only place that queries the `item` table. */
+@Injectable()
+export class ItemsRepository {
+  constructor(
+    @InjectRepository(ItemEntity)
+    private readonly repository: Repository<ItemEntity>,
+  ) {}
+
+  findAll(): Promise<ItemEntity[]> {
+    return this.repository.find({ order: { createdAt: 'DESC' } });
+  }
+
+  findById(id: string): Promise<ItemEntity | null> {
+    return this.repository.findOneBy({ id });
+  }
+
+  create(name: string): Promise<ItemEntity> {
+    return this.repository.save(this.repository.create({ name }));
+  }
+}

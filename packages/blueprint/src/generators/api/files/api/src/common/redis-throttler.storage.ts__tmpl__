@@ -1,0 +1,64 @@
+import type { ThrottlerStorage } from '@nestjs/throttler';
+import type { RedisClient } from '<%= scope %>/platform-redis';
+
+type ThrottlerStorageRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
+
+/**
+ * Fixed window per key: INCR a counter that expires after ttl. Going over the
+ * limit sets a block key for blockDuration and drops the counter, so the
+ * window starts fresh once the block lifts. One script, so concurrent API
+ * instances cannot both slip under the limit.
+ *
+ * Returns [hits, windowMs, blocked (0|1), blockMs].
+ */
+const INCREMENT = `
+local blockMs = redis.call('PTTL', KEYS[2])
+if blockMs > 0 then
+  return {tonumber(redis.call('GET', KEYS[1]) or '0'), redis.call('PTTL', KEYS[1]), 1, blockMs}
+end
+local hits = redis.call('INCR', KEYS[1])
+if hits == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local windowMs = redis.call('PTTL', KEYS[1])
+if hits > tonumber(ARGV[2]) then
+  redis.call('SET', KEYS[2], '1', 'PX', ARGV[3])
+  redis.call('DEL', KEYS[1])
+  return {hits, windowMs, 1, tonumber(ARGV[3])}
+end
+return {hits, windowMs, 0, 0}
+`;
+
+/** Throttler counters in the shared Redis, so every API instance sees the same limits. */
+export class RedisThrottlerStorage implements ThrottlerStorage {
+  constructor(
+    private readonly redis: Pick<RedisClient, 'eval'>,
+    private readonly prefix = 'throttle:',
+  ) {}
+
+  async increment(
+    key: string,
+    ttl: number,
+    limit: number,
+    blockDuration: number,
+    throttlerName: string,
+  ): Promise<ThrottlerStorageRecord> {
+    const base = `${this.prefix}${throttlerName}:${key}`;
+    const [hits, windowMs, blocked, blockMs] = (await this.redis.eval(
+      INCREMENT,
+      2,
+      `${base}:hits`,
+      `${base}:block`,
+      ttl,
+      limit,
+      blockDuration > 0 ? blockDuration : ttl,
+    )) as [number, number, number, number];
+    // The guard expects seconds, as the in-memory storage returns.
+    return {
+      totalHits: hits,
+      timeToExpire: Math.max(0, Math.ceil(windowMs / 1000)),
+      isBlocked: blocked === 1,
+      timeToBlockExpire: Math.max(0, Math.ceil(blockMs / 1000)),
+    };
+  }
+}

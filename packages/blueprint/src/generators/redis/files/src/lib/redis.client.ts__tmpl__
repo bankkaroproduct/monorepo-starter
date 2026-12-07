@@ -1,0 +1,83 @@
+import { Redis, type RedisOptions } from 'ioredis';
+
+/** The shared client's type, so consumers do not import ioredis themselves. */
+export type RedisClient = Redis;
+
+/**
+ * Plain structural options (no ioredis types), so the same object is accepted
+ * by ioredis and by BullMQ.
+ */
+export interface RedisUrlOptions {
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+  db: number;
+  tls?: Record<string, never>;
+}
+
+/** Connection options from a redis:// or rediss:// URL. */
+export function redisOptionsFromUrl(url: string): RedisUrlOptions {
+  const parsed = new URL(url);
+  const db = parsed.pathname.length > 1 ? Number(parsed.pathname.slice(1)) : 0;
+  return {
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 6379,
+    username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+    password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+    db: Number.isInteger(db) ? db : 0,
+    tls: parsed.protocol === 'rediss:' ? {} : undefined,
+  };
+}
+
+/** Creates the shared client. It connects lazily, on the first command. */
+export function createRedisClient(
+  url: string,
+  overrides: RedisOptions = {},
+): Redis {
+  return new Redis({
+    ...redisOptionsFromUrl(url),
+    lazyConnect: true,
+    ...overrides,
+  });
+}
+
+/**
+ * Round-trips a PING and resolves with the latency in milliseconds. Rejects
+ * after `timeoutMs`, so a dead Redis fails a health check instead of hanging it.
+ */
+export async function pingRedis(
+  client: Pick<Redis, 'ping'>,
+  timeoutMs = 1000,
+): Promise<number> {
+  const startedAt = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(new Error(`Redis did not answer PING within ${timeoutMs}ms`)),
+      timeoutMs,
+    );
+  });
+  try {
+    const reply = await Promise.race([client.ping(), timeout]);
+    if (reply !== 'PONG') {
+      throw new Error(`Unexpected Redis PING reply: ${String(reply)}`);
+    }
+    return Date.now() - startedAt;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Graceful QUIT; falls back to disconnect when the client is already unusable. */
+export async function quitRedis(
+  client: Pick<Redis, 'quit' | 'disconnect' | 'status'>,
+): Promise<void> {
+  if (client.status === 'end') return;
+  try {
+    await client.quit();
+  } catch {
+    client.disconnect();
+  }
+}

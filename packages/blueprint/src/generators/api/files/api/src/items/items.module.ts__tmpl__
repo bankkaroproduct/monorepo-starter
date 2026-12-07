@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+<% if (hasDatabase) { %>import { ItemEntity, TypeOrmModule } from '<%= scope %>/platform-database';
+<% } %><% if (hasJobs) { %>import { QUEUE_NAMES, registerQueues } from '<%= scope %>/platform-queue';
+<% } %>import { ItemsController } from './items.controller';
+<% if (hasDatabase) { %>import { ItemsRepository } from './items.repository';
+<% } %>import { ItemsService } from './items.service';
+
+/**
+ * Example feature module: controller → service<% if (hasDatabase) { %> → repository<% } %>. It exists so the
+ * OpenAPI document is not empty and the pattern is visible; replace it with the
+ * project's first real feature.
+ */
+@Module({
+<% if (hasDatabase || hasJobs) { %>  imports: [
+<% if (hasDatabase) { %>    TypeOrmModule.forFeature([ItemEntity]),
+<% } %><% if (hasJobs) { %>    registerQueues(QUEUE_NAMES.example),
+<% } %>  ],
+<% } %>  controllers: [ItemsController],
+  providers: [ItemsService<% if (hasDatabase) { %>, ItemsRepository<% } %>],
+})
+export class ItemsModule {}

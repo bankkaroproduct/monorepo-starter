@@ -1,0 +1,20 @@
+/**
+ * The data source of the TypeORM CLI (the `migration:*` targets). The app does
+ * not use this file: it connects through DatabaseModule.
+ */
+import { extname, join } from 'node:path';
+import { DataSource } from 'typeorm';
+import {
+  dataSourceOptions,
+  DEFAULT_SQLITE_PATH,
+} from './lib/data-source-options';
+
+// Migrations are discovered by glob, never listed by hand. Matching the
+// running file's extension makes src (.ts) and dist (.js) both work and skips .d.ts.
+const extension = extname(__filename);
+
+export default new DataSource({
+  ...dataSourceOptions(process.env['SQLITE_PATH'] || DEFAULT_SQLITE_PATH),
+  migrations: [join(__dirname, 'migrations', `*${extension}`)],
+  migrationsTransactionMode: 'each',
+});

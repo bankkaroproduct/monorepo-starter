@@ -1,0 +1,40 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import {
+  HealthCheck,
+  HealthCheckService,
+<% if (hasDatabase) { %>  TypeOrmHealthIndicator,
+<% } %>  type HealthCheckResult,
+} from '@nestjs/terminus';
+import { SkipThrottle } from '@nestjs/throttler';
+<% if (redis) { %>import { RedisHealthIndicator } from '<%= scope %>/platform-redis';
+<% } %>
+/** Infra probes, served without the /v1 prefix. Clients can call them to show API status. */
+@ApiTags('health')
+@SkipThrottle()
+@Controller('health')
+export class HealthController {
+  constructor(
+    private readonly health: HealthCheckService,
+<% if (hasDatabase) { %>    private readonly database: TypeOrmHealthIndicator,
+<% } %><% if (redis) { %>    private readonly redis: RedisHealthIndicator,
+<% } %>  ) {}
+
+  /** Liveness: the process is up and serving. No dependency checks, so an outage elsewhere never restarts it. */
+  @Get('live')
+  @HealthCheck()
+  live(): Promise<HealthCheckResult> {
+    return this.health.check([]);
+  }
+
+<% if (hasDatabase || redis) { %>  /** Readiness: 200 when <%= [hasDatabase ? 'the database' : null, redis ? 'Redis' : null].filter(Boolean).join(' and ') %> answer<%= hasDatabase && redis ? '' : 's' %>, 503 otherwise. */
+<% } else { %>  /** Readiness: this API has no database or Redis, so it is ready as soon as it serves. */
+<% } %>  @Get('ready')
+  @HealthCheck()
+  ready(): Promise<HealthCheckResult> {
+    return this.health.check([
+<% if (hasDatabase) { %>      () => this.database.pingCheck('database', { timeout: 1500 }),
+<% } %><% if (redis) { %>      () => this.redis.pingCheck('redis'),
+<% } %>    ]);
+  }
+}

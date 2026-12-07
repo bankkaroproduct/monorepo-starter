@@ -1,0 +1,49 @@
+import {
+  EXAMPLE_JOBS,
+  heartbeatJobSchema,
+  itemCreatedJobSchema,
+} from './jobs/example.jobs';
+import {
+  buildJobId,
+  DEFAULT_JOB_OPTIONS,
+  QUEUE_NAMES,
+} from './queue.constants';
+
+describe('queue constants', () => {
+  it('names every queue once', () => {
+    const names = Object.values(QUEUE_NAMES);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('retries with backoff and bounds the job history', () => {
+    expect(DEFAULT_JOB_OPTIONS.attempts).toBe(3);
+    expect(DEFAULT_JOB_OPTIONS.backoff).toEqual({
+      type: 'exponential',
+      delay: 1000,
+    });
+    expect(DEFAULT_JOB_OPTIONS.removeOnComplete).toBeTruthy();
+    expect(DEFAULT_JOB_OPTIONS.removeOnFail).toBeTruthy();
+  });
+
+  it('builds job ids without the reserved colon', () => {
+    expect(buildJobId('item-created', 'a:b', 7)).toBe('item-created__a_b__7');
+  });
+});
+
+describe('example job payloads', () => {
+  it('accepts a valid item-created payload and rejects a malformed one', () => {
+    const payload = {
+      itemId: '0b9d7c3e-6c2f-4f0e-9a51-2f3f1d2c4b5a',
+      name: 'First item',
+    };
+    expect(itemCreatedJobSchema.parse(payload)).toEqual(payload);
+    expect(itemCreatedJobSchema.safeParse({ itemId: 'nope' }).success).toBe(
+      false,
+    );
+  });
+
+  it('gives the scheduled heartbeat an empty payload', () => {
+    expect(heartbeatJobSchema.parse({})).toEqual({});
+    expect(EXAMPLE_JOBS.heartbeat).toBe('heartbeat');
+  });
+});

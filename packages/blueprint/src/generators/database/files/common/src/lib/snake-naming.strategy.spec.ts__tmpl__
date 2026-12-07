@@ -1,0 +1,36 @@
+import { SnakeNamingStrategy, toSnakeCase } from './snake-naming.strategy';
+
+describe('toSnakeCase', () => {
+  it.each([
+    ['createdAt', 'created_at'],
+    ['OrderLine', 'order_line'],
+    ['apiURLPath', 'api_url_path'],
+    ['already_snake', 'already_snake'],
+  ])('%s → %s', (input, expected) => {
+    expect(toSnakeCase(input)).toBe(expected);
+  });
+});
+
+describe('SnakeNamingStrategy', () => {
+  const strategy = new SnakeNamingStrategy();
+
+  it('names tables and columns in snake case', () => {
+    expect(strategy.tableName('OrderLine', undefined)).toBe('order_line');
+    expect(strategy.columnName('createdAt', undefined, [])).toBe('created_at');
+    expect(strategy.columnName('line1', undefined, ['billingAddress'])).toBe(
+      'billing_address_line1',
+    );
+  });
+
+  it('keeps an explicit name', () => {
+    expect(strategy.tableName('OrderLine', 'lines')).toBe('lines');
+    expect(strategy.columnName('createdAt', 'made', [])).toBe('made');
+  });
+
+  it('names join columns and tables', () => {
+    expect(strategy.joinColumnName('owner', 'id')).toBe('owner_id');
+    expect(strategy.joinTableName('order', 'tag', 'tags')).toBe(
+      'order_tags_tag',
+    );
+  });
+});

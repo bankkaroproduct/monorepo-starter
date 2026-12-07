@@ -1,0 +1,86 @@
+import {
+  Catch,
+  HttpException,
+  Logger,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
+
+export interface ApiError {
+  status: number;
+  code: string;
+  message: string;
+}
+
+interface JsonResponse {
+  status(code: number): { json(body: unknown): void };
+}
+
+const CODES: Record<number, string> = {
+  400: 'BAD_REQUEST',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  405: 'METHOD_NOT_ALLOWED',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  422: 'UNPROCESSABLE_ENTITY',
+  429: 'RATE_LIMITED',
+  503: 'SERVICE_UNAVAILABLE',
+};
+
+function codeForStatus(status: number): string {
+  return CODES[status] ?? (status >= 500 ? 'INTERNAL' : 'ERROR');
+}
+
+/**
+ * Maps anything thrown to the response it becomes. An HttpException may carry
+ * its own code: `new NotFoundException({ code: 'ITEM_NOT_FOUND', message })`.
+ * Anything else is a bug and is answered with a generic 500.
+ */
+export function toApiError(exception: unknown): ApiError {
+  if (exception instanceof HttpException) {
+    const status = exception.getStatus();
+    const body = exception.getResponse();
+    const fields =
+      typeof body === 'object' && body !== null
+        ? (body as { code?: unknown; message?: unknown })
+        : { message: body };
+    const message = Array.isArray(fields.message)
+      ? fields.message.join('; ')
+      : typeof fields.message === 'string'
+        ? fields.message
+        : exception.message;
+    const code =
+      typeof fields.code === 'string' ? fields.code : codeForStatus(status);
+    return { status, code, message };
+  }
+  return { status: 500, code: 'INTERNAL', message: 'Internal server error' };
+}
+
+/**
+ * Every failed request answers `{ error: { code, message } }`. Unexpected
+ * errors are logged and sent to Sentry; deliberate HttpExceptions are not.
+ */
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ApiExceptionFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const error = toApiError(exception);
+    if (!(exception instanceof HttpException)) {
+      Sentry.captureException(exception);
+      this.logger.error(
+        exception instanceof Error
+          ? (exception.stack ?? exception.message)
+          : String(exception),
+      );
+    }
+    host
+      .switchToHttp()
+      .getResponse<JsonResponse>()
+      .status(error.status)
+      .json({ error: { code: error.code, message: error.message } });
+  }
+}

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Settings shared by install.sh and start.sh. Every value can be overridden from the environment of
+# the CodeDeploy agent; the defaults are what the deploy generator was run with.
+
+# Where CodeDeploy puts the revision (the `destination` in appspec.yml).
+APP_DIR="${APP_DIR:-<%= appDir %>}"
+# The server-side env file. It is kept outside the app folder and copied to $APP_DIR/.env on every
+# deployment, so a revision can never overwrite it. See .env.example for the variables.
+ENV_FILE="${ENV_FILE:-<%= envFile %>}"
+# Folder holding node, pnpm and pm2 when they are not on the hook's PATH (CodeDeploy hooks do not
+# load a shell profile). Empty: use PATH as it is.
+NODE_BIN_DIR="${NODE_BIN_DIR:-}"
+# pm2 process names.
+API_PROCESS="${API_PROCESS:-<%= name %>-api}"
+<% if (workerJobs) { %>WORKER_PROCESS="${WORKER_PROCESS:-<%= name %>-worker}"
+<% } %># How long pm2 waits after SIGINT before killing a process. The apps use this time to finish
+# in-flight requests<% if (hasJobs) { %> and active jobs<% } %>.
+KILL_TIMEOUT_MS="${KILL_TIMEOUT_MS:-30000}"
+# How long start.sh waits for each process to answer /health/live.
+HEALTH_ATTEMPTS="${HEALTH_ATTEMPTS:-30}"
+HEALTH_INTERVAL_SECONDS="${HEALTH_INTERVAL_SECONDS:-2}"
+
+fail() {
+  echo "deploy: $*" >&2
+  exit 1
+}
+
+# Puts NODE_BIN_DIR on PATH and checks the Node version against .nvmrc.
+use_node() {
+  if [ -n "$NODE_BIN_DIR" ]; then
+    export PATH="$NODE_BIN_DIR:$PATH"
+  fi
+  command -v node > /dev/null || fail "node was not found (set NODE_BIN_DIR)"
+  local wanted found
+  wanted=$(tr -d '[:space:]v' < "$APP_DIR/.nvmrc")
+  wanted=${wanted%%.*}
+  found=$(node -p 'process.versions.node.split(".")[0]')
+  [ "$found" = "$wanted" ] || fail "Node $wanted is required (.nvmrc), found $(node -v)"
+}
+
+# Reads a numeric variable from $APP_DIR/.env, or prints the fallback.
+env_port() {
+  local name=$1 fallback=$2 value
+  value=$(sed -n "s/^[[:space:]]*$name[[:space:]]*=[[:space:]]*[\"']\{0,1\}\([0-9]*\).*/\1/p" "$APP_DIR/.env" | tail -n 1)
+  echo "${value:-$fallback}"
+}

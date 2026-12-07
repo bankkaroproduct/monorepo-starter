@@ -1,0 +1,56 @@
+/**
+ * Writes the API's OpenAPI document to packages/api-client/openapi.json.
+ *
+ * Builds the Nest app in `preview` mode: the module graph and routes are
+ * scanned but no provider is instantiated, so nothing connects<% if (hasDatabase || redis) { %> to <%= [hasDatabase ? 'the database' : null, redis ? 'Redis' : null].filter(Boolean).join(' or ') %> and neither
+ * needs to be running<% } %>. Only the environment is validated, so harmless
+ * placeholders are supplied for the variables the caller has not set.
+ *
+ * The file is committed, so it is written the way Prettier formats it and
+ * `nx format:check` accepts the export as it is.
+ *
+ * Run via `pnpm openapi:export`.
+ */
+import 'reflect-metadata';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { NestFactory } from '@nestjs/core';
+import { format, resolveConfig } from 'prettier';
+
+process.env['LOG_LEVEL'] = 'silent';
+<% if (postgres) { %>process.env['DATABASE_URL'] ??=
+  'postgres://export:export@localhost:5432/export';
+<% } %><% if (redis) { %>process.env['REDIS_URL'] ??= 'redis://localhost:6379';
+<% } %>
+const OUTPUT = resolve(process.cwd(), 'packages/api-client/openapi.json');
+
+async function main() {
+  // Imported after the placeholders are set: the config module validates the
+  // environment when the app module is imported.
+  const { AppModule } = await import('../../apps/api/src/app/app.module');
+  const { configureRouting } = await import('../../apps/api/src/bootstrap');
+  const { buildOpenApiDocument } = await import('../../apps/api/src/openapi');
+
+  const app = await NestFactory.create(AppModule, {
+    preview: true,
+    abortOnError: false,
+    logger: false,
+  });
+  configureRouting(app);
+  const document = buildOpenApiDocument(app);
+  await mkdir(dirname(OUTPUT), { recursive: true });
+  const json = await format(JSON.stringify(document), {
+    ...(await resolveConfig(OUTPUT)),
+    filepath: OUTPUT,
+  });
+  await writeFile(OUTPUT, json);
+  console.log(
+    `OpenAPI written to ${OUTPUT} (${Object.keys(document.paths).length} paths)`,
+  );
+  await app.close();
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

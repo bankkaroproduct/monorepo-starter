@@ -1,0 +1,33 @@
+# AWS CodeDeploy (EC2/On-Premises) revision spec. Must stay at the root of the revision bundle.
+# See deploy/README.md for what the server needs before the first deployment.
+version: 0.0
+os: linux
+
+files:
+  - source: /
+    destination: <%= appDir %>
+
+# node_modules, build output and .env are made on the server, not by CodeDeploy. Overwrite them
+# instead of failing the deployment when a new revision has a file at the same path.
+file_exists_behavior: OVERWRITE
+
+permissions:
+  - object: <%= appDir %>
+    pattern: '**'
+    owner: <%= user %>
+    group: <%= user %>
+    type:
+      - directory
+      - file
+
+hooks:
+  # Install dependencies, build<% if (hasDatabase) { %>, run the database migrations once<% } %>.
+  AfterInstall:
+    - location: deploy/install.sh
+      timeout: 1800
+      runas: <%= user %>
+  # Start or restart the processes under pm2 and wait for /health/live.
+  ApplicationStart:
+    - location: deploy/start.sh
+      timeout: 300
+      runas: <%= user %>

@@ -1,0 +1,28 @@
+import 'reflect-metadata';
+import { getMetadataArgsStorage } from 'typeorm';
+import { ALL_ENTITIES, BaseEntity, ItemEntity } from './index';
+
+describe('entities', () => {
+  it('lists every entity once', () => {
+    expect(ALL_ENTITIES).toContain(ItemEntity);
+    expect(new Set(ALL_ENTITIES).size).toBe(ALL_ENTITIES.length);
+  });
+
+  it('gives every entity a UUID id and <%= postgres ? 'timestamptz' : 'datetime' %> timestamps', () => {
+    const columns = getMetadataArgsStorage().columns.filter(
+      (column) => column.target === BaseEntity,
+    );
+    const byName = Object.fromEntries(
+      columns.map((column) => [column.propertyName, column]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(['createdAt', 'id', 'updatedAt']);
+    expect(byName['createdAt'].options.type).toBe('<%= postgres ? 'timestamptz' : 'datetime' %>');
+    expect(byName['updatedAt'].options.type).toBe('<%= postgres ? 'timestamptz' : 'datetime' %>');
+
+    const generated = getMetadataArgsStorage().generations.find(
+      (generation) => generation.target === BaseEntity,
+    );
+    expect(generated?.strategy).toBe('uuid');
+    expect(Object.getPrototypeOf(ItemEntity)).toBe(BaseEntity);
+  });
+});

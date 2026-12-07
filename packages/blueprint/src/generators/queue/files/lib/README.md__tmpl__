@@ -1,0 +1,18 @@
+# platform-queue
+
+Background jobs on [BullMQ](https://docs.bullmq.io) through `@nestjs/bullmq`.
+
+- `QueueModule` connects BullMQ to `REDIS_URL`. Import it once in the app's root module.
+- `QUEUE_NAMES` lists every queue. Queues are never named with string literals.
+- `registerQueues(QUEUE_NAMES.example)` makes a queue injectable (`@InjectQueue`) in the importing module, with the default job options.
+- `src/lib/jobs` holds the contract of each queue: job names, Zod payload schemas, scheduler ids.
+- `QueueDashboardModule` serves Bull Board at `/queues`. Apps import it outside production only.
+
+<% if (inProcessJobs) { %>Jobs run **inside the API** (`apps/api/src/jobs`). When they become heavy or need their own scaling, move the processors to a separate worker app.<% } else { %>Jobs run in the **worker app** (`apps/worker/src/jobs`). The API only adds jobs.<% } %>
+
+## Rules
+
+- Payloads are validated with Zod when a job is added and again when it is processed: Redis is untrusted input.
+- Jobs are idempotent and safe to retry. Exactly-once delivery is never assumed; `buildJobId()` makes adding a job idempotent.
+- Scheduled work uses `queue.upsertJobScheduler()`. No `@nestjs/schedule`, no `setInterval`.
+- On SIGTERM a processor stops taking jobs and waits for its active ones.

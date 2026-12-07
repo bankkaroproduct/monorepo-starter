@@ -1,0 +1,29 @@
+import { apiErrorSchema } from './api-error.js';
+import { createItemSchema, ITEM_NAME_MAX_LENGTH, itemSchema } from './item.js';
+
+describe('itemSchema', () => {
+  it('accepts an item as the API returns it', () => {
+    const item = {
+      id: '0b9d7c3e-6c2f-4f0e-9a51-2f3f1d2c4b5a',
+      name: 'First item',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    expect(itemSchema.parse(item)).toEqual(item);
+  });
+
+  it('rejects an empty or oversized name', () => {
+    expect(createItemSchema.safeParse({ name: '' }).success).toBe(false);
+    expect(
+      createItemSchema.safeParse({ name: 'x'.repeat(ITEM_NAME_MAX_LENGTH + 1) })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('apiErrorSchema', () => {
+  it('describes the error envelope', () => {
+    const body = { error: { code: 'NOT_FOUND', message: 'Item not found' } };
+    expect(apiErrorSchema.parse(body)).toEqual(body);
+    expect(apiErrorSchema.safeParse({ message: 'nope' }).success).toBe(false);
+  });
+});

@@ -1,10 +1,19 @@
+import { execSync } from 'node:child_process';
 import type { GeneratorCallback, Tree } from '@nx/devkit';
 import type { Manifest } from '../../manifest';
 import { hasApiClient, hasWeb } from '../../utils/manifest-file';
+import { apiGenerator } from '../api/generator';
 import { apiClientGenerator } from '../api-client/generator';
+import { databaseGenerator } from '../database/generator';
+import { deployGenerator } from '../deploy/generator';
 import { designSystemWebGenerator } from '../design-system-web/generator';
 import { marketingGenerator } from '../marketing/generator';
+import { queueGenerator } from '../queue/generator';
+import { redisGenerator } from '../redis/generator';
+import { schemasGenerator } from '../schemas/generator';
+import { storageGenerator } from '../storage/generator';
 import { webAppGenerator } from '../web-app/generator';
+import { workerGenerator } from '../worker/generator';
 
 /**
  * Runs every generator the manifest selects, in dependency order, on one tree.
@@ -17,6 +26,31 @@ export async function generateProjects(
   const { apps } = manifest;
   const tasks: GeneratorCallback[] = [];
   const skipFormat = { skipFormat: true };
+
+  const add = (task: GeneratorCallback | void): void => {
+    if (task) tasks.push(task);
+  };
+
+  if (apps.api) {
+    add(await schemasGenerator(tree, skipFormat));
+    add(await apiGenerator(tree, skipFormat));
+    if (manifest.database !== 'none') {
+      add(await databaseGenerator(tree, skipFormat));
+    }
+    if (manifest.redis) {
+      add(await redisGenerator(tree, skipFormat));
+    }
+    if (manifest.jobs !== 'none') {
+      add(await queueGenerator(tree, skipFormat));
+    }
+    if (manifest.jobs === 'worker') {
+      add(await workerGenerator(tree, skipFormat));
+    }
+    if (manifest.storage) {
+      add(await storageGenerator(tree, skipFormat));
+    }
+    add(await deployGenerator(tree, skipFormat));
+  }
 
   if (hasApiClient(manifest)) {
     tasks.push(await apiClientGenerator(tree, skipFormat));
@@ -34,6 +68,17 @@ export async function generateProjects(
   }
   if (apps.marketing) {
     tasks.push(await marketingGenerator(tree, skipFormat));
+  }
+
+  if (hasApiClient(manifest)) {
+    // The client was first generated from a placeholder. Now that the API is
+    // installed, export its real description and regenerate from that.
+    const root = tree.root;
+    tasks.push(() => {
+      for (const script of ['openapi:export', 'api-client:generate']) {
+        execSync(`pnpm ${script}`, { cwd: root, stdio: 'inherit' });
+      }
+    });
   }
 
   return tasks;

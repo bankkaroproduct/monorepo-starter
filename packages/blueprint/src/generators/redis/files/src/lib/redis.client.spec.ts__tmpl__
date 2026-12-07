@@ -1,0 +1,56 @@
+import { pingRedis, quitRedis, redisOptionsFromUrl } from './redis.client';
+
+describe('redisOptionsFromUrl', () => {
+  it('reads host, port and database', () => {
+    expect(redisOptionsFromUrl('redis://cache.internal:6380/2')).toEqual({
+      host: 'cache.internal',
+      port: 6380,
+      username: undefined,
+      password: undefined,
+      db: 2,
+      tls: undefined,
+    });
+  });
+
+  it('defaults the port and database, decodes credentials and enables TLS for rediss', () => {
+    expect(redisOptionsFromUrl('rediss://user:p%40ss@cache.internal')).toEqual({
+      host: 'cache.internal',
+      port: 6379,
+      username: 'user',
+      password: 'p@ss',
+      db: 0,
+      tls: {},
+    });
+  });
+});
+
+describe('pingRedis', () => {
+  it('resolves with a latency when Redis answers PONG', async () => {
+    await expect(
+      pingRedis({ ping: async () => 'PONG' as const }),
+    ).resolves.toBeGreaterThanOrEqual(0);
+  });
+
+  it('rejects when Redis does not answer in time', async () => {
+    const never = { ping: () => new Promise<'PONG'>(() => undefined) };
+    await expect(pingRedis(never, 10)).rejects.toThrow(/within 10ms/);
+  });
+});
+
+describe('quitRedis', () => {
+  it('quits a live client and disconnects when quit fails', async () => {
+    const disconnect = vi.fn();
+    await quitRedis({
+      status: 'ready',
+      quit: vi.fn().mockRejectedValue(new Error('closed')),
+      disconnect,
+    });
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an ended client alone', async () => {
+    const quit = vi.fn();
+    await quitRedis({ status: 'end', quit, disconnect: vi.fn() });
+    expect(quit).not.toHaveBeenCalled();
+  });
+});

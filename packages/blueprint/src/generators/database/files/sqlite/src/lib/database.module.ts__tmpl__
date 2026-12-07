@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { dataSourceOptions } from './data-source-options';
+
+/**
+ * Opens the SQLite file at SQLITE_PATH. Never runs migrations and never
+ * synchronises the schema; changes go through the migration targets (see
+ * README). Requires the global ConfigModule. The file is closed on application
+ * shutdown.
+ */
+@Module({
+  imports: [
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        ...dataSourceOptions(config.getOrThrow<string>('SQLITE_PATH')),
+        autoLoadEntities: false,
+      }),
+    }),
+  ],
+  exports: [TypeOrmModule],
+})
+export class DatabaseModule {}

@@ -1,0 +1,33 @@
+import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TerminusModule } from '@nestjs/terminus';
+import { RedisHealthIndicator } from './redis-health.indicator';
+import {
+  createRedisClient,
+  quitRedis,
+  type RedisClient,
+} from './redis.client';
+import { REDIS } from './redis.constants';
+
+/** Global shared Redis client. Requires the global ConfigModule. */
+@Global()
+@Module({
+  imports: [TerminusModule],
+  providers: [
+    {
+      provide: REDIS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): RedisClient =>
+        createRedisClient(config.getOrThrow<string>('REDIS_URL')),
+    },
+    RedisHealthIndicator,
+  ],
+  exports: [REDIS, RedisHealthIndicator],
+})
+export class RedisModule implements OnModuleDestroy {
+  constructor(@Inject(REDIS) private readonly redis: RedisClient) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await quitRedis(this.redis);
+  }
+}

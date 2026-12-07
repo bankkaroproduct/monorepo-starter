@@ -1,0 +1,58 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { SentryModule } from '@sentry/nestjs/setup';
+import { ConfigModule } from '<%= scope %>/platform-config';
+<% if (hasDatabase) { %>import { DatabaseModule } from '<%= scope %>/platform-database';
+<% } %><% if (hasJobs) { %>import {
+<% if (inProcessJobs) { %>  QueueDashboardModule,
+<% } %>  QueueModule,
+} from '<%= scope %>/platform-queue';
+<% } %><% if (redis) { %>import {
+  REDIS,
+  RedisModule,
+  type RedisClient,
+} from '<%= scope %>/platform-redis';
+<% } %><% if (storage) { %>import { StorageModule } from '<%= scope %>/platform-storage';
+<% } %>import { ApiExceptionFilter } from '../common/api-exception.filter';
+<% if (redis) { %>import { RedisThrottlerStorage } from '../common/redis-throttler.storage';
+<% } %>import { HealthModule } from '../health/health.module';
+import { ItemsModule } from '../items/items.module';
+<% if (inProcessJobs) { %>import { JobsModule } from '../jobs/jobs.module';
+<% } %>import { AppLoggerModule } from './logging';
+
+/** Requests allowed per client address per minute, across the whole API. */
+const THROTTLERS = [{ name: 'default', ttl: 60_000, limit: 120 }];
+
+@Module({
+  imports: [
+    SentryModule.forRoot(),
+    ConfigModule,
+    AppLoggerModule,
+<% if (redis) { %>    RedisModule,
+    // Counters live in Redis, so every API instance enforces the same limit.
+    ThrottlerModule.forRootAsync({
+      inject: [REDIS],
+      useFactory: (redis: RedisClient) => ({
+        throttlers: THROTTLERS,
+        storage: new RedisThrottlerStorage(redis),
+      }),
+    }),
+<% } else { %>    // Counters are kept in memory: correct for a single API instance. Select
+    // Redis before running more than one.
+    ThrottlerModule.forRoot(THROTTLERS),
+<% } %><% if (hasDatabase) { %>    DatabaseModule,
+<% } %><% if (hasJobs) { %>    QueueModule,
+<% } %><% if (storage) { %>    StorageModule,
+<% } %>    HealthModule,
+    ItemsModule,
+<% if (inProcessJobs) { %>    // Jobs run inside the API process. Bull Board is served at /queues outside production.
+    JobsModule,
+    ...(process.env['NODE_ENV'] === 'production' ? [] : [QueueDashboardModule]),
+<% } %>  ],
+  providers: [
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
+})
+export class AppModule {}

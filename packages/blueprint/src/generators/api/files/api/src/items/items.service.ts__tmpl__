@@ -1,0 +1,75 @@
+<% if (!hasDatabase) { %>import { randomUUID } from 'node:crypto';
+<% } %><% if (hasJobs) { %>import { InjectQueue } from '@nestjs/bullmq';
+<% } %>import { Injectable, NotFoundException } from '@nestjs/common';
+<% if (hasJobs) { %>import type { Queue } from 'bullmq';
+import {
+  buildJobId,
+  EXAMPLE_JOBS,
+  itemCreatedJobSchema,
+  QUEUE_NAMES,
+} from '<%= scope %>/platform-queue';
+<% } %>import type { CreateItemDto } from './dto/create-item.dto';
+import type { ItemDto } from './dto/item.dto';
+<% if (hasDatabase) { %>import { ItemsRepository } from './items.repository';
+<% } %>
+interface ItemRecord {
+  id: string;
+  name: string;
+  createdAt: Date;
+}
+
+function toItemDto(item: ItemRecord): ItemDto {
+  return {
+    id: item.id,
+    name: item.name,
+    createdAt: item.createdAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class ItemsService {
+<% if (!hasDatabase) { %>  // No database was selected, so the example keeps its items in memory: they
+  // are lost on restart and not shared between instances.
+  private readonly items = new Map<string, ItemRecord>();
+<% } %><% if (hasDatabase || hasJobs) { %>
+  constructor(
+<% if (hasDatabase) { %>    private readonly items: ItemsRepository,
+<% } %><% if (hasJobs) { %>    @InjectQueue(QUEUE_NAMES.example) private readonly queue: Queue,
+<% } %>  ) {}
+<% } %>
+  async list(): Promise<ItemDto[]> {
+<% if (hasDatabase) { %>    return (await this.items.findAll()).map(toItemDto);
+<% } else { %>    return [...this.items.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map(toItemDto);
+<% } %>  }
+
+  async get(id: string): Promise<ItemDto> {
+<% if (hasDatabase) { %>    const item = await this.items.findById(id);
+<% } else { %>    const item = this.items.get(id);
+<% } %>    if (!item) {
+      throw new NotFoundException({
+        code: 'ITEM_NOT_FOUND',
+        message: `Item ${id} not found`,
+      });
+    }
+    return toItemDto(item);
+  }
+
+  async create(input: CreateItemDto): Promise<ItemDto> {
+<% if (hasDatabase) { %>    const item = await this.items.create(input.name);
+<% } else { %>    const item: ItemRecord = {
+      id: randomUUID(),
+      name: input.name,
+      createdAt: new Date(),
+    };
+    this.items.set(item.id, item);
+<% } %><% if (hasJobs) { %>    // The job id is built from the item id, so adding it twice enqueues it once.
+    await this.queue.add(
+      EXAMPLE_JOBS.itemCreated,
+      itemCreatedJobSchema.parse({ itemId: item.id, name: item.name }),
+      { jobId: buildJobId(EXAMPLE_JOBS.itemCreated, item.id) },
+    );
+<% } %>    return toItemDto(item);
+  }
+}

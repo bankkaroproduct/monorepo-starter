@@ -1,0 +1,51 @@
+import './instrument';
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
+import type { Env } from '<%= scope %>/platform-config';
+import { AppModule } from './app/app.module';
+
+/** Tells Nx the server is up (the serve target's `readyWhen` signal). No-op outside Nx. */
+async function emitNxReadySignal(server: unknown): Promise<void> {
+  if (!process.env['NX_READY_SIGNAL_SOCKET']) return;
+  try {
+    // Function keeps TypeScript and bundlers from rewriting or bundling the import.
+    const load = new Function('s', 'return import(s)') as (
+      s: string,
+    ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
+    (await load('@nx/js/ready-signal')).emitReadySignal(server);
+  } catch {
+    // @nx/js is not installed (a deployed build).
+  }
+}
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(Logger));
+
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  const port = config.get('WORKER_PORT', { infer: true });
+  const isProduction = config.get('NODE_ENV', { infer: true }) === 'production';
+
+  // Bull Board (outside production) needs inline scripts, which helmet's
+  // content security policy blocks. Production keeps the full policy.
+  app.use(helmet({ contentSecurityPolicy: isProduction ? undefined : false }));
+  // On SIGTERM the BullMQ workers stop taking jobs and wait for their active
+  // ones, then the queue, Redis and database connections close.
+  app.enableShutdownHooks();
+
+  await app.listen(port);
+  await emitNxReadySignal(app.getHttpServer());
+  app
+    .get(Logger)
+    .log(
+      `Worker health on :${port}${isProduction ? '' : ' (Bull Board at /queues)'}`,
+    );
+}
+
+bootstrap().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

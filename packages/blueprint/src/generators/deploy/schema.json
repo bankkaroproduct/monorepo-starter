@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "BlueprintDeploy",
+  "title": "Create appspec.yml and deploy/ scripts (AWS CodeDeploy to EC2, pm2)",
+  "type": "object",
+  "properties": {
+    "appDir": {
+      "type": "string",
+      "description": "Absolute path the revision is installed to on the server. Defaults to /srv/<project name>."
+    },
+    "user": {
+      "type": "string",
+      "description": "Server user that owns the files and runs the hooks and pm2.",
+      "default": "ubuntu"
+    },
+    "envFile": {
+      "type": "string",
+      "description": "Absolute path of the server-side env file, kept outside the app folder. Defaults to /etc/<project name>/env."
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Skip formatting the generated files.",
+      "default": false
+    }
+  },
+  "required": []
+}

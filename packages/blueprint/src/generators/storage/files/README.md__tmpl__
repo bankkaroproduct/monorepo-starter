@@ -1,0 +1,20 @@
+# platform-storage
+
+S3 object storage (`@aws-sdk/client-s3`) behind a small service.
+
+```ts
+constructor(private readonly storage: StorageService) {}
+
+await this.storage.put('reports/2026-01.pdf', bytes, 'application/pdf');
+const bytes = await this.storage.get('reports/2026-01.pdf');
+```
+
+`StorageModule` reads the `STORAGE_*` variables from the global ConfigModule:
+
+| Variable                                              | Meaning                                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `STORAGE_REGION`                                      | AWS region of the bucket                                                        |
+| `STORAGE_BUCKET`                                      | Bucket name. Required in production; without it every call fails with a clear error |
+| `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` | Static credentials. Leave both unset to use the SDK's default chain (an instance role) |
+
+Nothing connects until the first call.

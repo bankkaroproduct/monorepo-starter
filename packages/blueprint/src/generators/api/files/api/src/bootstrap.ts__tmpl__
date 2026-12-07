@@ -1,0 +1,36 @@
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+
+export const GLOBAL_PREFIX = 'v1';
+/** Served without the global prefix: the infra probes<% if (inProcessJobs) { %> and Bull Board (mounted outside production only)<% } %>. */
+export const UNPREFIXED_ROUTES = [
+  'health/live',
+  'health/ready',
+<% if (inProcessJobs) { %>  'queues',
+  'queues/{*path}',
+<% } %>];
+
+/** The one ValidationPipe configuration: unknown fields are refused, payloads become DTO instances. */
+export function createValidationPipe(): ValidationPipe {
+  return new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  });
+}
+
+/**
+ * Prefix and validation. Shared by main.ts and the OpenAPI document builders
+ * so the document matches the running server exactly.
+ */
+export function configureRouting(app: INestApplication): void {
+  app.setGlobalPrefix(GLOBAL_PREFIX, { exclude: UNPREFIXED_ROUTES });
+  app.useGlobalPipes(createValidationPipe());
+}
+
+/** The listed browser origins, and no others, may read a response. */
+export function corsOptions(origins: string[]) {
+  return {
+    origin: origins,
+    exposedHeaders: ['x-request-id'],
+  };
+}

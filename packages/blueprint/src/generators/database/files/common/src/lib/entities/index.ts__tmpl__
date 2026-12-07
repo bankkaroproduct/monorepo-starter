@@ -1,0 +1,7 @@
+import { ItemEntity } from './item.entity';
+
+export * from './base.entity';
+export * from './item.entity';
+
+/** Every entity, listed by hand: the app and the migration CLI load exactly this set. */
+export const ALL_ENTITIES = [ItemEntity] as const;
