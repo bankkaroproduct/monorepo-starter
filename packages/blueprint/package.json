@@ -50,6 +50,17 @@
   },
   "dependencies": {
     "@nx/devkit": "24.1.0",
+    "@nx/eslint": "24.1.0",
+    "@nx/js": "24.1.0",
+    "@nx/nest": "24.1.0",
+    "@nx/next": "24.1.0",
+    "@nx/node": "24.1.0",
+    "@nx/react": "24.1.0",
+    "@nx/react-native": "24.1.0",
+    "@nx/storybook": "24.1.0",
+    "@nx/vite": "24.1.0",
+    "@nx/vitest": "24.1.0",
+    "@nx/webpack": "24.1.0",
     "tslib": "^2.3.0"
   },
   "generators": "./generators.json",

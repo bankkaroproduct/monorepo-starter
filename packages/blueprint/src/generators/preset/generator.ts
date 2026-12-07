@@ -1,9 +1,10 @@
 import { formatFiles, generateFiles, writeJson, type Tree } from '@nx/devkit';
 import * as path from 'path';
 import { resolveManifest, scopesFor, type Manifest } from '../../manifest';
+import { MANIFEST_FILE } from '../../utils/manifest-file';
 import type { PresetGeneratorSchema } from './schema';
 
-export const MANIFEST_FILE = 'blueprint.json';
+export { MANIFEST_FILE };
 
 export async function presetGenerator(
   tree: Tree,

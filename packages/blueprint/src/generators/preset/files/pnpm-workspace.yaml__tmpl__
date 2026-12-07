@@ -2,6 +2,7 @@ packages:
   - 'apps/*'
   - 'libs/platform/*'
   - 'packages/*'
+  - 'packages/design-system/*'
 <% if (hasMobile) { %>
 publicHoistPattern:
   - '*react-native*'
