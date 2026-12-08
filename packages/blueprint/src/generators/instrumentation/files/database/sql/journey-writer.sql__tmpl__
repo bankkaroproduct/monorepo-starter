@@ -1,0 +1,27 @@
+-- The database user the journey-track service writes user events with (docs/instrumentation.md).
+--
+-- It may INSERT into user_events and do nothing else: it cannot read that table, and it cannot see any other table.
+-- Run once per environment, as the database owner, after `migration:run` has created the table:
+--
+--   psql "$DATABASE_ADMIN_URL" -v writer_password="'<a long random password>'" -f libs/platform/database/sql/journey-writer.sql
+--
+-- Give the password to the journey team through the company's secret manager, never in a ticket or a chat.
+-- Network access is not set here: the infrastructure team allows only the journey service's addresses to this
+-- database and requires TLS (hostssl in pg_hba.conf, or the managed database's "require SSL" setting).
+
+SELECT current_database() AS dbname \gset
+
+CREATE ROLE journey_writer
+  LOGIN
+  PASSWORD :writer_password
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
+  CONNECTION LIMIT 20;
+
+GRANT CONNECT ON DATABASE :"dbname" TO journey_writer;
+GRANT USAGE ON SCHEMA public TO journey_writer;
+-- The only privilege on any table. The id is an identity column, which needs no sequence privilege.
+GRANT INSERT ON TABLE user_events TO journey_writer;
+
+-- A stuck or slow insert must not hold a connection.
+ALTER ROLE journey_writer SET statement_timeout = '5s';
+ALTER ROLE journey_writer SET idle_in_transaction_session_timeout = '10s';

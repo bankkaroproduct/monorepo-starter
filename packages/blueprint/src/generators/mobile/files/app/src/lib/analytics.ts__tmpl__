@@ -1,0 +1,55 @@
+import { Platform } from 'react-native';
+import { createTracker, type TrackerStorage } from '<%= scope %>/analytics';
+import { env } from '../config/env';
+import { storage } from './storage';
+
+/**
+ * User-event tracking (docs/instrumentation.md): what people do in the app, for the product funnels. Events are sent to
+ * the journey-track service at EXPO_PUBLIC_ANALYTICS_ENDPOINT; nothing is sent while it is empty. In development each
+ * event is printed to the console instead.
+ *
+ * Fire the events in the product's catalog from the screen where the action happens:
+ *
+ *   track('cards_apply_clicked', { card_id: 'c1' }, { flowId: 'cards' });
+ *
+ * After sign-in call `identify(userId)`, and `identify(null)` on sign-out, so later events carry the user.
+ */
+const trackerStorage: TrackerStorage = {
+  get: (key) => storage.getString(key) ?? null,
+  set: (key, value) => storage.set(key, value),
+  remove: (key) => {
+    storage.remove(key);
+  },
+};
+
+let screen: string | undefined;
+let launchQuery: string | undefined;
+
+/** The screen the person is on, sent as `page`. Call it from the navigation container's state change. */
+export function setScreen(name: string | undefined): void {
+  screen = name;
+}
+
+/**
+ * The query string of the link that opened the app (a campaign deep link, for example `?utm_source=x&utm_campaign=y`),
+ * read for the utm_* columns. Call it when the app is opened from a link.
+ */
+export function setLaunchQuery(query: string | undefined): void {
+  launchQuery = query;
+}
+
+const tracker = createTracker({
+  endpoint: env.analyticsEndpoint,
+  source: 'mobile',
+  platform: Platform.OS === 'ios' ? 'ios' : 'android',
+  deviceType: 'Mobile/Tablet',
+  storage: trackerStorage,
+  context: () => ({ page: screen, search: launchQuery }),
+  onEvent: __DEV__
+    ? (event) => console.debug('[analytics]', event.event_name, event)
+    : undefined,
+  onError: __DEV__ ? (error) => console.warn(error.message) : undefined,
+});
+
+export const track = tracker.track;
+export const identify = tracker.identify;

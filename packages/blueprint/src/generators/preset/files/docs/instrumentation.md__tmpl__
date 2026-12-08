@@ -1,0 +1,171 @@
+# User instrumentation
+
+How this project records what people do in its apps, so the product team can build funnels and see where people drop off, how many do what, and which campaigns bring them.
+
+This is separate from [observability](observability.md): that is for errors and logs the engineers act on; this is for product questions.
+
+```text
+client app ──track()──▶ journey-track service ──INSERT──▶ user_events (this project's database)
+```
+
+| Who | Does what |
+| --- | --------- |
+| Product team | Decides which events exist, when each fires and what it is called: the [event catalog](#event-catalog) |
+| This team | Fires the events from the apps; owns the `user_events` table and the database user the journey service writes with |
+| Journey-track service team | Runs the API the apps send to and writes the rows. It has an INSERT-only database user: it cannot read this table or see any other |
+
+The API server of this project is not in the path: it neither receives nor writes events.
+
+## What the apps do
+
+<% if (apps.platform || apps.admin) { %>- `apps/platform`<% if (apps.admin) { %>, `apps/admin`<% } %>: `track(...)` and `identify(...)` from `src/analytics.ts`. Set `VITE_ANALYTICS_ENDPOINT` at build time.
+<% } %><% if (apps.marketing) { %>- `apps/marketing`: the same from `src/lib/analytics.ts`, in client components only. Set `NEXT_PUBLIC_ANALYTICS_ENDPOINT`.
+<% } %><% if (hasMobile) { %>- `apps/mobile`: the same from `src/lib/analytics.ts`, plus `setScreen(name)` for `page` and `setLaunchQuery(query)` for the UTM columns of a campaign deep link. Set `EXPO_PUBLIC_ANALYTICS_ENDPOINT` in the `env` of each profile in `eas.json`.
+<% } %>
+All of them use `<%= scope %>/analytics` (`packages/analytics`), which:
+
+- gives every device an `anonymous_id` and every visit a `session_id` (a visit ends after 30 minutes of inactivity, or when a link with a different campaign is opened);
+- reads the UTM parameters of the link the visit started with and keeps them on every event of the session, so a later page without UTM still carries the campaign;
+- attaches the signed-in user after `identify(userId)`, on every later event (call `identify(null)` on sign-out);
+- adds `defaultProperties` (for example the tenant) to every event;
+- batches events (10 at a time, or every 5 seconds, and when the tab is hidden), retries a failed batch three times, and keeps at most 500 events while the service is down;
+- refuses a bad event name or a property that looks like personal data, and never throws or slows the app;
+- sends nothing while the endpoint is empty, and prints each event to the console in development.
+
+```ts
+track('cards_apply_clicked', { card_id: 'c1', rank: 2 }, { flowId: 'cards' });
+```
+
+## The `user_events` table
+
+One row per event. The mandatory columns are filled by the tracker; everything specific to one event goes in `properties`.
+
+| Column | Type | Meaning |
+| ------ | ---- | ------- |
+| `id` | bigint, identity | Insertion order |
+| `event_id` | uuid, unique | Made by the app. A retried delivery of the same event is ignored |
+| `event_name` | text | What happened; see [naming](#naming) |
+| `flow_id` | text, null | The user flow the event belongs to (`cards`, `checkout`). A funnel is the ordered events of one flow |
+| `occurred_at` | timestamptz | When it happened, by the device's clock |
+| `created_at` | timestamptz | When the row was written, by the database's clock |
+| `session_id` | text | One visit |
+| `anonymous_id` | text | One browser or device, from its first visit |
+| `user_id` | text, null | The signed-in user, when the app knew who it was. Never a phone number or an email address |
+| `source` | text | The app: `platform`, `admin`, `marketing`, `mobile` |
+| `platform` | text | `web`, `android`, `ios` |
+| `device_type` | text, null | `Desktop` or `Mobile/Tablet` |
+| `app_version` | text, null | |
+| `page` | text, null | The path or screen |
+| `referrer` | text, null | Where the visit came from |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` | text, null | The campaign of the visit, lowercased. `utm_campaign` is the campaign |
+| `is_new_user` | boolean | True during the first session of an `anonymous_id` |
+| `properties` | jsonb | The event's own fields: flat, text, numbers, booleans and lists of them |
+
+`created_at` and `occurred_at` are both kept: a phone's clock can be wrong or an offline app can send late, so use `occurred_at` for ordering within a session and `created_at` to see when data arrived.
+
+<% if (postgres) { %>The table is created by the migration `CreateUserEvents` in `libs/platform/database`. Its entity (`UserEventEntity`) exists so that `migration:generate` does not drop the table; this project's API never writes to it.
+<% } else { %>**This project has no PostgreSQL database, so the table is not generated.** The journey service writes with a database login, which needs a server database that it can reach: <%= sqlite ? 'a SQLite file belongs to one process on one machine and cannot be written from another service.' : 'create the table in the database the product team reads reports from.' %> Create `user_events` with the columns above in a PostgreSQL database (a project that has one gets the migration and the writer role from the `instrumentation` generator), and follow the rest of this page unchanged.
+<% } %>
+### What was kept from the reference table
+
+The project this was modelled on (`journey_track`: 74 columns) put every field of every event in its own column. The mandatory part maps one to one:
+
+| Reference column | Here |
+| ---------------- | ---- |
+| `user_session_id` | `session_id` |
+| `user_unique_id` | `anonymous_id` |
+| `ek_userid` | `user_id` |
+| `vendor` | `source` |
+| `device_type`, `flow_id`, `referrer`, `is_new_user`, `utm_source`, `utm_medium`, `utm_campaign` | the same names (`utm_term`, `utm_content` added) |
+| `journey_step` | `event_name` |
+| `createdat` | `occurred_at` and `created_at` |
+
+The other ~55 columns (`categories_selected_array`, `spends`, `pincode`, `income`, `card_id`, `apply_clicked`, `error_type`, …) are specific to one product and mostly empty on any row. They go in `properties`, so a new event needs no migration and no change to the journey service's INSERT. When many reports filter on one property, index it (`CREATE INDEX ON user_events ((properties->>'card_id'))`) or promote it to a column in a migration.
+
+The reference's `createdat` held `0000-00-00 00:00:00` on every sample row: the writer never set it. `occurred_at` is required here and `created_at` defaults to `now()`, so a row cannot be written without a time.
+
+## Naming
+
+The default, from the reference project: `<flow>_<object>_<action>`, lowercase words joined by underscores, two to five of them.
+
+- Flow and object are product words: `home`, `categories`, `cards`, `checkout`.
+- The action is a past-tense verb or `page_view`: `viewed`, `clicked`, `selected`, `submitted`, `started`, `succeeded`, `failed`.
+- Examples: `home_page_view`, `categories_category_selected`, `cards_apply_clicked`, `checkout_payment_failed`.
+- Property names are lowercase snake_case. Ids are `<thing>_id`; counts are `<things>_count`; true/false flags end in `_flag` or start with `is_`.
+
+**The product team's convention wins.** If it differs, change `EVENT_NAME_PATTERN` in `packages/analytics/src/index.ts` (one line, and its spec) so the apps refuse anything that breaks it.
+
+Rules that keep funnels trustworthy:
+
+1. One event per user action, fired from the place the action happens. Do not fire the same action twice (on click and again on navigation).
+2. A name is never reused for something else, and a shipped name is not renamed: add a new event and retire the old one in the catalog.
+3. The meaning of a property does not change. A new meaning is a new property.
+4. An event that exists only on some platforms says so in the catalog.
+
+## Event catalog
+
+The product team owns this table. An event is not done until it is here, fired by the app, and covered by a test that calls `track` with its name and properties. Rows below are examples from the reference project, to be replaced.
+
+| Event | Fired when | `flow_id` | Properties | Platforms | Status |
+| ----- | ---------- | --------- | ---------- | --------- | ------ |
+| `home_page_view` | The home page or screen is shown | `home` | none | all | example |
+| `categories_category_selected` | A category is added to the selection | `categories` | `category_id`, `selected_count` | all | example |
+| `cards_apply_clicked` | The user taps Apply on a card | `cards` | `card_id`, `rank`, `source_page` | all | example |
+
+## Funnels
+
+Sessions that reached each step in order. Replace the event names with the flow's steps; each extra step is one more `LEFT JOIN`.
+
+```sql
+WITH s1 AS (
+  SELECT session_id, min(occurred_at) AS at FROM user_events
+  WHERE event_name = 'home_page_view' AND occurred_at >= now() - interval '7 days' GROUP BY session_id
+), s2 AS (
+  SELECT session_id, min(occurred_at) AS at FROM user_events
+  WHERE event_name = 'categories_category_selected' AND occurred_at >= now() - interval '7 days' GROUP BY session_id
+), s3 AS (
+  SELECT session_id, min(occurred_at) AS at FROM user_events
+  WHERE event_name = 'cards_apply_clicked' AND occurred_at >= now() - interval '7 days' GROUP BY session_id
+)
+SELECT count(*) AS home, count(s2.at) AS category_selected, count(s3.at) AS apply_clicked
+FROM s1
+LEFT JOIN s2 ON s2.session_id = s1.session_id AND s2.at >= s1.at
+LEFT JOIN s3 ON s3.session_id = s2.session_id AND s3.at >= s2.at;
+```
+
+To split the funnel by campaign (or `source`, `device_type`), add `min(utm_campaign) AS utm_campaign` to the select list of `s1`, and `s1.utm_campaign` to the final `SELECT` with `GROUP BY s1.utm_campaign`.
+
+A person across sessions and before sign-in (the same device's earlier events are attached to the user once they sign in):
+
+```sql
+WITH known AS (SELECT DISTINCT anonymous_id, user_id FROM user_events WHERE user_id IS NOT NULL)
+SELECT k.user_id, e.occurred_at, e.event_name, e.page
+FROM user_events e JOIN known k USING (anonymous_id)
+WHERE k.user_id = '<the user id>'
+ORDER BY e.occurred_at;
+```
+
+## Giving the journey service access
+
+The table is written by the journey-track service, not by this project's API.
+
+<% if (postgres) { %>1. Create the table: `pnpm nx run platform-database:migration:run` against the environment's database.
+2. Create the database user, once per environment, as the database owner. The password goes to the journey team through the company's secret manager, never in a ticket or a chat:
+
+   ```sh
+   psql "$DATABASE_ADMIN_URL" -v writer_password="'<a long random password>'" -f libs/platform/database/sql/journey-writer.sql
+   ```
+
+   `journey_writer` can connect and INSERT into `user_events`, and nothing else: no SELECT on that table, no access to any other table, 5-second statement timeout, 20 connections. Because it cannot SELECT, its inserts must not use `RETURNING` or name a conflict target: `INSERT … ON CONFLICT DO NOTHING` skips a duplicate `event_id`, and so does a plain `INSERT` whose unique violation (SQLSTATE 23505) the service treats as success. `ON CONFLICT (event_id) DO NOTHING` is refused with `permission denied`.
+3. Ask the infrastructure team to allow only the journey service's addresses to reach the database, and to require TLS.
+<% } else { %>1. Create `user_events` in the PostgreSQL database the journey service will write to.
+2. Create a database user that can connect and `INSERT` into `user_events` only, with a statement timeout and a connection limit, and give the journey team its password through the company's secret manager.
+3. Ask the infrastructure team to allow only the journey service's addresses to reach the database, and to require TLS.
+<% } %>
+What the apps send, to agree with the journey team (this is this template's proposal until their API is fixed): `POST <endpoint>` with `Content-Type: application/json` and `{ "events": [ { ...one object per row, keyed by column name... } ] }`. The service validates the shape, maps each object to one INSERT and answers 2xx once the batch is stored; a non-2xx answer makes the app retry. It must allow the apps' origins (CORS) because browsers call it directly, and the events carry no credentials.
+
+## Privacy
+
+- No phone number, email address, name, address, date of birth, government or card number, OTP or token in any column or property. The tracker refuses properties named like these or whose value looks like a phone number or email address; that is a safety net, not a substitute for choosing the properties.
+- `user_id` is the project's internal user id.
+- Who may read `user_events`, and how long rows are kept, is decided with the privacy owner before the first production deploy. Until then nothing deletes rows; when a retention period is set, add a scheduled job (or partition the table by month) and record it here.

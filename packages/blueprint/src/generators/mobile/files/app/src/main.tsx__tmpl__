@@ -1,7 +1,8 @@
 import '../global.css';
 import { registerRootComponent } from 'expo';
 import App from './App';
-import { setupApiClient } from './lib/api';
+<% if (hasAnalytics) { %>import './lib/analytics';
+<% } %>import { setupApiClient } from './lib/api';
 import { initErrorReporting } from './lib/error-reporting';
 
 initErrorReporting();

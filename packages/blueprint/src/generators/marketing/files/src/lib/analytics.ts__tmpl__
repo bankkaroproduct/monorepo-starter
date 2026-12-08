@@ -1,0 +1,40 @@
+import {
+  createTracker,
+  flushOnPageHide,
+  webContext,
+  webDeviceType,
+  webStorage,
+} from '<%= analytics %>';
+
+/**
+ * User-event tracking (docs/instrumentation.md): what visitors do on the site, for the product funnels. Events are sent
+ * to the journey-track service at NEXT_PUBLIC_ANALYTICS_ENDPOINT; nothing is sent while it is empty. In development each
+ * event is printed to the console instead.
+ *
+ * Fire the events in the product's catalog from a client component, where the action happens:
+ *
+ *   track('home_cta_clicked', { cta: 'apply' }, { flowId: 'home' });
+ *
+ * The tracker only runs in the browser: import it from client components, never from a server component.
+ */
+const tracker = createTracker({
+  endpoint: process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT,
+  source: 'marketing',
+  platform: 'web',
+  deviceType: webDeviceType(),
+  appVersion: process.env.NEXT_PUBLIC_APP_VERSION,
+  storage: webStorage(),
+  context: webContext,
+  onEvent:
+    process.env.NODE_ENV === 'development'
+      ? (event) => console.debug('[analytics]', event.event_name, event)
+      : undefined,
+  onError:
+    process.env.NODE_ENV === 'development'
+      ? (error) => console.warn(error.message)
+      : undefined,
+});
+flushOnPageHide(tracker);
+
+export const track = tracker.track;
+export const identify = tracker.identify;

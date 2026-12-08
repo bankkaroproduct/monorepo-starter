@@ -8,6 +8,7 @@ import { databaseGenerator } from '../database/generator';
 import { deployGenerator } from '../deploy/generator';
 import { designSystemNativeGenerator } from '../design-system-native/generator';
 import { designSystemWebGenerator } from '../design-system-web/generator';
+import { instrumentationGenerator } from '../instrumentation/generator';
 import { marketingGenerator } from '../marketing/generator';
 import { mobileGenerator } from '../mobile/generator';
 import { queueGenerator } from '../queue/generator';
@@ -54,6 +55,10 @@ export async function generateProjects(
     add(await deployGenerator(tree, skipFormat));
   }
 
+  if (hasWeb(manifest) || hasMobile(manifest)) {
+    // Before the apps: each one that finds packages/analytics wires its tracker.
+    add(await instrumentationGenerator(tree, skipFormat));
+  }
   if (hasApiClient(manifest)) {
     tasks.push(await apiClientGenerator(tree, skipFormat));
   }

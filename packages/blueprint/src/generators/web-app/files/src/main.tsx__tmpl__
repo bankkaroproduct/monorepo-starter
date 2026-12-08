@@ -1,6 +1,8 @@
 // Error reporting starts first, so it sees failures in everything imported after it.
 import './instrument';
-
+<% if (hasAnalytics) { %>// Starts user-event tracking (src/analytics.ts).
+import './analytics';
+<% } %>
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';

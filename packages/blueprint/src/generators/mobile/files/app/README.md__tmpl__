@@ -14,7 +14,8 @@ other `expo-*` package is a deliberate addition.
 | Styling      | NativeWind 4 on Tailwind 3; the theme comes from `<%= scope %>/design-system-native` |
 | Animation    | Reanimated 4, Gesture Handler                                        |
 | Errors       | JavaScript errors to OpenObserve (`src/lib/error-reporting.ts`), off while `EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` is empty |
-| Updates      | EAS Update, runtime version policy `fingerprint`                     |
+<% if (hasAnalytics) { %>| User events  | `track(...)` from `src/lib/analytics.ts`, sent to the journey-track service when `EXPO_PUBLIC_ANALYTICS_ENDPOINT` is set; see `docs/instrumentation.md` |
+<% } %>| Updates      | EAS Update, runtime version policy `fingerprint`                     |
 | Tests        | Jest with the React Native preset and Testing Library                |
 
 ## Commands

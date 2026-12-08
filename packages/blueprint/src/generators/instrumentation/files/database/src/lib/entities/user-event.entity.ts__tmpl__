@@ -1,0 +1,94 @@
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+
+/**
+ * One row per thing a person did in a client app: the `user_events` table behind the product funnels
+ * (docs/instrumentation.md). The journey-track service writes the rows with its own INSERT-only database user; this API
+ * never does, so the entity exists to keep the table in the schema, not to be used. Read it from reports and ad-hoc
+ * queries.
+ */
+@Entity('user_events')
+@Index('IDX_user_events_name_time', ['eventName', 'occurredAt'])
+@Index('IDX_user_events_session_time', ['sessionId', 'occurredAt'])
+@Index('IDX_user_events_anonymous_time', ['anonymousId', 'occurredAt'])
+@Index('IDX_user_events_user_time', ['userId', 'occurredAt'], {
+  where: '"user_id" IS NOT NULL',
+})
+@Index('IDX_user_events_campaign_time', ['utmCampaign', 'occurredAt'])
+export class UserEventEntity {
+  /** Insertion order. A bigint, so it comes back as a string. */
+  @PrimaryGeneratedColumn('identity', { type: 'bigint' })
+  id!: string;
+
+  /** Unique per event: a retried delivery of the same event is ignored. */
+  @Column({ type: 'uuid', unique: true })
+  eventId!: string;
+
+  /** What happened, named by the convention in docs/instrumentation.md. */
+  @Column({ type: 'varchar', length: 100 })
+  eventName!: string;
+
+  /** The user flow the event belongs to. A funnel is the ordered events of one flow. */
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  flowId!: string | null;
+
+  /** When it happened, by the device's clock. */
+  @Column({ type: 'timestamptz' })
+  occurredAt!: Date;
+
+  /** When the row was written, by the database's clock. */
+  @Column({ type: 'timestamptz', default: () => 'now()' })
+  createdAt!: Date;
+
+  @Column({ type: 'varchar', length: 100 })
+  sessionId!: string;
+
+  /** Stable per browser or device from the first visit. */
+  @Column({ type: 'varchar', length: 100 })
+  anonymousId!: string;
+
+  /** The signed-in user, when the app knew who it was. */
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  userId!: string | null;
+
+  /** The app that sent it: platform, admin, marketing, mobile. */
+  @Column({ type: 'varchar', length: 50 })
+  source!: string;
+
+  @Column({ type: 'varchar', length: 20 })
+  platform!: string;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  deviceType!: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  appVersion!: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  page!: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  referrer!: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  utmSource!: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  utmMedium!: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  utmCampaign!: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  utmTerm!: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  utmContent!: string | null;
+
+  /** True during the first session of an anonymous id. */
+  @Column({ type: 'boolean', default: false })
+  isNewUser!: boolean;
+
+  /** What is specific to the event. Promote a property to a column when many reports filter on it. */
+  @Column({ type: 'jsonb', default: () => `'{}'` })
+  properties!: Record<string, unknown>;
+}

@@ -60,6 +60,45 @@ describe('preset generator', () => {
       expect(observability).toContain(expected);
     }
     expect(observability).not.toContain('apps/marketing');
+
+    const instrumentation = tree.read('docs/instrumentation.md', 'utf-8') ?? '';
+    for (const expected of [
+      '`apps/platform`, `apps/admin`',
+      '`apps/mobile`',
+      '@example/analytics',
+      'CreateUserEvents',
+      'journey-writer.sql',
+    ]) {
+      expect(instrumentation).toContain(expected);
+    }
+    expect(instrumentation).not.toContain('apps/marketing');
+    expect(tree.read('AGENTS.md', 'utf-8')).toContain(
+      'docs/instrumentation.md',
+    );
+  });
+
+  it('says the table is not generated for a SQLite project, and drops the page when no app tracks events', async () => {
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'tool',
+      platform: true,
+      database: 'sqlite',
+    });
+    expect(tree.read('docs/instrumentation.md', 'utf-8')).toContain(
+      'the table is not generated',
+    );
+
+    const apiOnly = createTreeWithEmptyWorkspace();
+    await presetGenerator(apiOnly, {
+      skipProjects: true,
+      name: 'svc',
+      api: true,
+      database: 'none',
+    });
+    expect(apiOnly.exists('docs/instrumentation.md')).toBe(false);
+    expect(apiOnly.read('AGENTS.md', 'utf-8')).not.toContain(
+      'docs/instrumentation.md',
+    );
   });
 
   it('documents client error reporting only for a marketing-only project', async () => {
