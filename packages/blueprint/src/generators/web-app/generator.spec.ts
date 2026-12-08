@@ -91,10 +91,13 @@ describe('web-app generator', () => {
       );
     });
 
-    it('initialises Sentry only when a DSN is set, before anything else', () => {
+    it('initialises OpenObserve only when a client token is set, before anything else', () => {
       const instrument = tree.read('apps/platform/src/instrument.ts', 'utf-8');
-      expect(instrument).toContain('import.meta.env.VITE_SENTRY_DSN');
-      expect(instrument).toContain('if (dsn) {');
+      expect(instrument).toContain(
+        'import.meta.env.VITE_OPENOBSERVE_CLIENT_TOKEN',
+      );
+      expect(instrument).toContain('if (clientToken && site) {');
+      expect(instrument).toContain("service: 'platform'");
       const main = tree.read('apps/platform/src/main.tsx', 'utf-8') ?? '';
       expect(main.indexOf("import './instrument';")).toBeLessThan(
         main.indexOf("from 'react'"),
@@ -135,7 +138,7 @@ describe('web-app generator', () => {
         'react-dom',
         'react-router',
         '@tanstack/react-query',
-        '@sentry/react',
+        '@openobserve/browser-logs',
         'tailwindcss',
       ]) {
         expect(root.dependencies[name]).toBe(webVersions[name]);

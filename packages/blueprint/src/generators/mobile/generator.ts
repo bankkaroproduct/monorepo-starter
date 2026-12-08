@@ -28,6 +28,7 @@ import type { MobileGeneratorSchema } from './schema';
 
 export const MOBILE_ROOT = 'apps/mobile';
 const API_CLIENT_ROOT = 'packages/api-client';
+const ANALYTICS_ROOT = 'packages/analytics';
 
 /** Stands in for the EAS project id until `eas init` has been run. */
 export const EAS_PROJECT_ID_PLACEHOLDER =
@@ -88,7 +89,6 @@ const APP_DEPENDENCIES = [
   '@react-navigation/bottom-tabs',
   '@react-navigation/native',
   '@react-navigation/native-stack',
-  '@sentry/react-native',
   '@tanstack/react-query',
   'expo',
   'expo-updates',
@@ -125,6 +125,8 @@ interface NormalizedOptions {
   packagePath: string;
   apiExampleHook: string;
   easProjectId: string;
+  /** packages/analytics exists (the instrumentation generator ran first), so the app wires its tracker. */
+  hasAnalytics: boolean;
 }
 
 function normalizeOptions(
@@ -174,6 +176,9 @@ function normalizeOptions(
     packagePath: bundleId.split('.').join('/'),
     apiExampleHook,
     easProjectId: EAS_PROJECT_ID_PLACEHOLDER,
+    hasAnalytics: tree.exists(
+      joinPathFragments(ANALYTICS_ROOT, 'package.json'),
+    ),
   };
 }
 
@@ -208,7 +213,10 @@ function writeAppPackageJson(tree: Tree, options: NormalizedOptions): void {
         'production',
         '^production',
         { env: 'EXPO_PUBLIC_API_URL' },
-        { env: 'EXPO_PUBLIC_SENTRY_DSN' },
+        { env: 'EXPO_PUBLIC_ANALYTICS_ENDPOINT' },
+        { env: 'EXPO_PUBLIC_OPENOBSERVE_SITE' },
+        { env: 'EXPO_PUBLIC_OPENOBSERVE_ORG' },
+        { env: 'EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN' },
       ],
       outputs: ['{projectRoot}/dist'],
     },
@@ -233,6 +241,7 @@ function writeAppPackageJson(tree: Tree, options: NormalizedOptions): void {
     ...pickVersions(APP_DEPENDENCIES),
     [`${scope}/api-client`]: 'workspace:*',
     [`${scope}/design-system-native`]: 'workspace:*',
+    ...(options.hasAnalytics ? { [`${scope}/analytics`]: 'workspace:*' } : {}),
   };
 
   writeJson(tree, joinPathFragments(MOBILE_ROOT, 'package.json'), {
@@ -428,6 +437,9 @@ export async function mobileGenerator(
   const templateOptions = { ...options, tmpl: '' };
   const files = (folder: string) => path.join(__dirname, 'files', folder);
   generateFiles(tree, files('app'), MOBILE_ROOT, templateOptions);
+  if (!options.hasAnalytics) {
+    tree.delete(joinPathFragments(MOBILE_ROOT, 'src/lib/analytics.ts'));
+  }
   generateFiles(
     tree,
     files('android'),
@@ -469,6 +481,7 @@ export async function mobileGenerator(
       `${API_CLIENT_ROOT} is not in the workspace yet. apps/mobile imports ${scope}/api-client, so run the api-client generator before installing.`,
     );
   }
+  if (options.hasAnalytics) referenced.push(ANALYTICS_ROOT);
   addTsReferences(
     tree,
     joinPathFragments(MOBILE_ROOT, 'tsconfig.app.json'),

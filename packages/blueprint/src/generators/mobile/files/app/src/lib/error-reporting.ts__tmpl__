@@ -1,0 +1,79 @@
+import { Platform } from 'react-native';
+import { env } from '../config/env';
+
+/**
+ * Sends JavaScript errors to OpenObserve: the same RUM logs intake, client
+ * token and `_rumlog` stream the web apps use, with `service` 'mobile'.
+ * Off while EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN or _SITE is empty.
+ *
+ * Native crashes (Java, Kotlin<% if (ios) { %>, Objective-C, Swift<% } %>) are not seen here.
+ */
+const enabled = env.openobserveSite !== '' && env.openobserveClientToken !== '';
+
+type GlobalHandler = (error: unknown, isFatal?: boolean) => void;
+interface ErrorUtilsLike {
+  getGlobalHandler(): GlobalHandler;
+  setGlobalHandler(handler: GlobalHandler): void;
+}
+
+export function intakeUrl(): string {
+  const query = [
+    'o2source=react-native',
+    `o2-api-key=${encodeURIComponent(env.openobserveClientToken)}`,
+    `o2-request-id=${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`,
+  ].join('&');
+  return `https://${env.openobserveSite}/rum/v1/${encodeURIComponent(env.openobserveOrg)}/logs?${query}`;
+}
+
+/** One `_rumlog` line, shaped like the browser SDK's so the same alert matches both. */
+export function toLogLine(
+  error: unknown,
+  context: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const err = error instanceof Error ? error : new Error(String(error));
+  return {
+    date: Date.now(),
+    status: 'error',
+    origin: 'mobile',
+    service: 'mobile',
+    env: __DEV__ ? 'development' : 'production',
+    platform: Platform.OS,
+    message: err.message,
+    error: { kind: err.name, message: err.message, stack: err.stack },
+    ...context,
+  };
+}
+
+/** Reports an error. Never throws, and gives up after five seconds. */
+export async function reportError(
+  error: unknown,
+  context: Record<string, unknown> = {},
+): Promise<void> {
+  if (!enabled) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  try {
+    await fetch(intakeUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify(toLogLine(error, context)),
+      signal: controller.signal,
+    });
+  } catch {
+    // Reporting must never cause an error of its own.
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Reports every uncaught JavaScript error, then lets React Native handle it as before. */
+export function initErrorReporting(): void {
+  const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
+  if (!enabled || !errorUtils) return;
+  const previous = errorUtils.getGlobalHandler();
+  errorUtils.setGlobalHandler((error, isFatal) => {
+    void reportError(error, { fatal: isFatal === true }).finally(() =>
+      previous(error, isFatal),
+    );
+  });
+}

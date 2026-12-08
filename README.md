@@ -79,23 +79,24 @@ Selections that cannot work are refused before anything is created, with the rea
 
 ## What each answer creates
 
-| You say                                       | You get                                                                                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Always                                        | A pnpm + Nx workspace with TypeScript, ESLint, Prettier, a CI workflow, `AGENTS.md`, and `blueprint.json` recording your choices     |
-| A public website people find through search   | `apps/marketing`, a Next.js site                                                                                                     |
-| Customers or partners log in                  | `apps/platform`, a React app                                                                                                         |
-| Your team needs a back office                 | `apps/admin`, a separate React app                                                                                                   |
-| A phone app                                   | `apps/mobile`, a React Native app for Android, or Android and iPhone                                                                 |
-| Any of the three above, or background work    | `apps/api`, a NestJS backend. It is required, so it is added for you                                                                 |
-| A product with real, growing data             | PostgreSQL, run locally through `docker-compose.yml`                                                                                 |
-| A small internal tool or prototype            | SQLite: one data file, no database server. The backend can run as one copy only, and a separate worker is not available              |
-| A couple of light slow or scheduled tasks     | Jobs that run inside the backend. This needs Redis, which is added and runs locally in Docker                                        |
-| Heavy, long or high-volume background work    | `apps/worker`, a separate worker app, which is a second thing to deploy. This needs Redis, which is added and runs locally in Docker |
-| Several copies of the backend running at once | Redis, so the copies share their cache and request limits                                                                            |
-| People upload files                           | File storage (S3)                                                                                                                    |
-| A backend plus any web or phone app           | `packages/api-client`: generated code the apps use to call the backend                                                               |
-| Any web app                                   | `packages/design-system/web`: an empty design system for the project to fill                                                         |
-| A phone app                                   | `packages/design-system/tokens` and `native`: an empty design system for the app                                                     |
+| You say                                       | You get                                                                                                                                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Always                                        | A pnpm + Nx workspace with TypeScript, ESLint, Prettier, a CI workflow, `AGENTS.md`, `docs/observability.md` and `blueprint.json` recording your choices                                                 |
+| A public website people find through search   | `apps/marketing`, a Next.js site                                                                                                                                                                         |
+| Customers or partners log in                  | `apps/platform`, a React app                                                                                                                                                                             |
+| Your team needs a back office                 | `apps/admin`, a separate React app                                                                                                                                                                       |
+| A phone app                                   | `apps/mobile`, a React Native app for Android, or Android and iPhone                                                                                                                                     |
+| Any of the three above, or background work    | `apps/api`, a NestJS backend. It is required, so it is added for you                                                                                                                                     |
+| A product with real, growing data             | PostgreSQL, run locally through `docker-compose.yml`                                                                                                                                                     |
+| A small internal tool or prototype            | SQLite: one data file, no database server. The backend can run as one copy only, and a separate worker is not available                                                                                  |
+| A couple of light slow or scheduled tasks     | Jobs that run inside the backend. This needs Redis, which is added and runs locally in Docker                                                                                                            |
+| Heavy, long or high-volume background work    | `apps/worker`, a separate worker app, which is a second thing to deploy. This needs Redis, which is added and runs locally in Docker                                                                     |
+| Several copies of the backend running at once | Redis, so the copies share their cache and request limits                                                                                                                                                |
+| People upload files                           | File storage (S3)                                                                                                                                                                                        |
+| Any web or phone app                          | `packages/analytics`: a user-event tracker wired into each app, and with PostgreSQL the `user_events` table plus the SQL for the journey service's INSERT-only database user (`docs/instrumentation.md`) |
+| A backend plus any web or phone app           | `packages/api-client`: generated code the apps use to call the backend                                                                                                                                   |
+| Any web app                                   | `packages/design-system/web`: an empty design system for the project to fill                                                                                                                             |
+| A phone app                                   | `packages/design-system/tokens` and `native`: an empty design system for the app                                                                                                                         |
 
 Not part of any scaffold: sign-in and user accounts, and hosting for web apps. Each project adds its own.
 

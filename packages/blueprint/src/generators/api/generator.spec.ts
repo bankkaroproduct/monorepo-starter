@@ -27,7 +27,6 @@ describe('api generator', { timeout: 120_000 }, () => {
       'QueueModule',
       'StorageModule',
       'RedisThrottlerStorage',
-      'SentryModule.forRoot()',
       'ApiExceptionFilter',
       'ThrottlerGuard',
     ]) {
@@ -43,7 +42,8 @@ describe('api generator', { timeout: 120_000 }, () => {
       'REDIS_URL',
       'WORKER_PORT',
       'STORAGE_BUCKET',
-      'SENTRY_DSN',
+      'OPENOBSERVE_URL',
+      'OPENOBSERVE_TOKEN',
       'CORS_ORIGINS',
     ]) {
       expect(env).toContain(variable);
@@ -76,7 +76,7 @@ describe('api generator', { timeout: 120_000 }, () => {
     const tree = await generate({ name: 'demo', api: true, database: 'none' });
 
     const main = readFile(tree, 'apps/api/src/main.ts');
-    expect(main.indexOf("import './instrument'")).toBe(0);
+    expect(main).toContain('logProcessErrors(app)');
     expect(main).toContain('helmet(');
     expect(main).toContain('app.enableCors(');
     expect(main).toContain('app.enableShutdownHooks()');
@@ -99,10 +99,15 @@ describe('api generator', { timeout: 120_000 }, () => {
     expect(logging).toContain("'x-request-id'");
     expect(logging).toContain('req.headers.authorization');
     expect(logging).toContain('pino-pretty');
-
-    expect(readFile(tree, 'apps/api/src/instrument.ts')).toContain(
-      "process.env['SENTRY_DSN']",
+    expect(logging).toContain("export const SERVICE = 'api'");
+    expect(logging).toContain('_timestamp');
+    expect(readFile(tree, 'apps/api/src/app/openobserve-stream.ts')).toContain(
+      '/_multi',
     );
+    expect(tree.exists('apps/api/src/instrument.ts')).toBe(false);
+    expect(
+      readJson(tree, 'apps/api/package.json').dependencies,
+    ).not.toHaveProperty('@sentry/nestjs');
     expect(
       readFile(tree, 'apps/api/src/common/api-exception.filter.ts'),
     ).toContain('{ error: { code: error.code, message: error.message } }');

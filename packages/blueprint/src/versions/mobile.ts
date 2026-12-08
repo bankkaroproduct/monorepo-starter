@@ -27,8 +27,6 @@ export const mobileVersions: Record<string, string> = {
   // Expo SDK 58 pins ~4.30.1 (npm latest: 4.31.0).
   'react-native-screens': '~4.30.1',
   'react-native-safe-area-context': '~5.11.1',
-  // Expo SDK 58 pins ~8.28.1 (npm latest: 8.38.0).
-  '@sentry/react-native': '~8.28.1',
 
   // --- Libraries outside Expo's compatibility data: npm latest -------------
   '@react-navigation/native': '7.5.3',

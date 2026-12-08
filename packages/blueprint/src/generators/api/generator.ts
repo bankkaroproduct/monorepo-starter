@@ -23,7 +23,7 @@ import {
 } from '../../utils/server-project';
 import type { ApiGeneratorSchema } from './schema';
 
-/** Sentry setup, event scrubbing and logging: the same in the API and the worker. */
+/** Logging and log shipping to OpenObserve: the same in the API and the worker. */
 export const SHARED_APP_FILES = path.join(__dirname, 'files/shared');
 
 function deleteWhen(tree: Tree, condition: boolean, ...files: string[]): void {
@@ -65,7 +65,9 @@ export async function apiGenerator(
 
   // apps/api
   tasks.push(await createServerApp(tree, manifest, 'api'));
-  renderServerFiles(tree, manifest, SHARED_APP_FILES, API_ROOT);
+  renderServerFiles(tree, manifest, SHARED_APP_FILES, API_ROOT, {
+    service: 'api',
+  });
   renderServerFiles(
     tree,
     manifest,
@@ -90,7 +92,6 @@ export async function apiGenerator(
         '@nestjs/swagger',
         '@nestjs/terminus',
         '@nestjs/throttler',
-        '@sentry/nestjs',
         'class-transformer',
         'class-validator',
         'helmet',

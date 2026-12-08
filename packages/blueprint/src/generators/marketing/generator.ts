@@ -11,6 +11,7 @@ import { applicationGenerator } from '@nx/next';
 import * as path from 'path';
 import { hasApiClient, readManifest } from '../../utils/manifest-file';
 import {
+  ANALYTICS_ROOT,
   API_CLIENT_ROOT,
   DESIGN_SYSTEM_ROOT,
   addProjectReferences,
@@ -50,6 +51,8 @@ export async function marketingGenerator(
   const condition = sourceCondition(manifest);
   const designSystem = `${manifest.scope}/design-system`;
   const apiClient = `${manifest.scope}/api-client`;
+  const hasAnalytics = tree.exists(`${ANALYTICS_ROOT}/package.json`);
+  const analytics = `${manifest.scope}/analytics`;
   const tasks: GeneratorCallback[] = [];
 
   requireProject(tree, DESIGN_SYSTEM_ROOT, 'design-system-web');
@@ -93,11 +96,15 @@ export async function marketingGenerator(
     hasApi,
     designSystem,
     apiClient,
+    hasAnalytics,
+    analytics,
+    analyticsRoot: ANALYTICS_ROOT,
     condition,
     port: MARKETING_PORT,
     designSystemRoot: DESIGN_SYSTEM_ROOT,
     tmpl: '',
   });
+  if (!hasAnalytics) tree.delete(`${MARKETING_ROOT}/src/lib/analytics.ts`);
   if (!hasApi) {
     tree.delete(`${MARKETING_ROOT}/src/app/providers.tsx`);
     tree.delete(`${MARKETING_ROOT}/src/app/api-status.tsx`);
@@ -112,6 +119,7 @@ export async function marketingGenerator(
   ]);
 
   const workspacePackages = hasApi ? [designSystem, apiClient] : [designSystem];
+  if (hasAnalytics) workspacePackages.push(analytics);
   updateJson(tree, `${MARKETING_ROOT}/package.json`, (json) => {
     // The inferred `next dev` / `next start` targets, on this app's own port.
     json.nx.targets = {
@@ -134,13 +142,14 @@ export async function marketingGenerator(
     'next',
     'react',
     'react-dom',
-    '@sentry/nextjs',
+    '@openobserve/browser-logs',
     ...(hasApi ? ['@tanstack/react-query'] : []),
   ]);
   // A project with a single tsconfig.json references the other project's directory
   // (that is what `nx sync` writes for it).
   const references = [`../../${DESIGN_SYSTEM_ROOT}`];
   if (hasApi) references.push(`../../${API_CLIENT_ROOT}`);
+  if (hasAnalytics) references.push(`../../${ANALYTICS_ROOT}`);
   addProjectReferences(tree, `${MARKETING_ROOT}/tsconfig.json`, references);
 
   pinDeclaredDependencies(tree, 'package.json');

@@ -17,7 +17,7 @@ describe('worker generator', { timeout: 120_000 }, () => {
     expect(pkg.dependencies['@nestjs/bullmq']).toBeDefined();
 
     const main = readFile(tree, 'apps/worker/src/main.ts');
-    expect(main.indexOf("import './instrument'")).toBe(0);
+    expect(main).toContain('logProcessErrors(app)');
     expect(main).toContain("config.get('WORKER_PORT'");
     expect(main).toContain('app.enableShutdownHooks()');
 
@@ -27,12 +27,15 @@ describe('worker generator', { timeout: 120_000 }, () => {
       'QueueModule',
       'DatabaseModule',
       'JobsModule',
-      'SentryGlobalFilter',
       "process.env['NODE_ENV'] === 'production' ? [] : [QueueDashboardModule]",
     ]) {
       expect(appModule).toContain(expected);
     }
     expect(appModule).not.toContain('StorageModule');
+    expect(appModule).not.toContain('Sentry');
+    expect(readFile(tree, 'apps/worker/src/app/logging.ts')).toContain(
+      "export const SERVICE = 'worker'",
+    );
 
     const health = readFile(
       tree,

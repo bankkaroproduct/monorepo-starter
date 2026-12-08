@@ -131,6 +131,7 @@ describe('summary', () => {
       'Separate worker app (apps/worker)',
       'Redis',
       'API client package (packages/api-client)',
+      'User-event tracking (packages/analytics)',
       'Web design system (packages/design-system/web)',
       'Phone design system (packages/design-system/tokens and native)',
     ]);
@@ -146,6 +147,7 @@ describe('summary', () => {
     expect(describeManifest(manifest).map((item) => item.what)).toEqual([
       'Project workspace',
       'Public website (apps/marketing)',
+      'User-event tracking (packages/analytics)',
       'Web design system (packages/design-system/web)',
     ]);
   });

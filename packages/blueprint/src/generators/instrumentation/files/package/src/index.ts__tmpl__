@@ -1,0 +1,461 @@
+/**
+ * User-event tracking: what a person did, when, in which session and where they came from, so funnels can show where
+ * they drop off. Events are batched and posted to the company's journey-track service, which writes them to the
+ * `user_events` table. See docs/instrumentation.md for the columns, the naming convention and the event catalog.
+ *
+ * No dependencies and no `process` or DOM access beyond what the caller passes in, so the same code runs in browsers,
+ * Next.js and React Native. Tracking never throws and never blocks the app: a failure is reported to `onError`.
+ */
+
+/** One row of `user_events`, as sent. Field names are the column names. */
+export interface AnalyticsEvent {
+  /** Unique per event; the journey service uses it to ignore a retried duplicate. */
+  event_id: string;
+  event_name: string;
+  /** The user flow the event belongs to (a funnel groups events by it), for example `checkout`. */
+  flow_id: string | null;
+  /** When it happened on the device, ISO 8601. */
+  occurred_at: string;
+  session_id: string;
+  /** Stable per device and browser, from the first visit. */
+  anonymous_id: string;
+  /** The signed-in user, once the app has called `identify`. */
+  user_id: string | null;
+  /** The app that sent it: `platform`, `admin`, `marketing`, `mobile`. */
+  source: string;
+  platform: 'web' | 'android' | 'ios';
+  device_type: 'Desktop' | 'Mobile/Tablet';
+  app_version: string | null;
+  page: string | null;
+  referrer: string | null;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_term: string | null;
+  utm_content: string | null;
+  /** True during the first session of an `anonymous_id`. */
+  is_new_user: boolean;
+  /** What is specific to this event. Flat: text, numbers, booleans and lists of them. */
+  properties: Record<string, PropertyValue>;
+}
+
+export type Primitive = string | number | boolean | null;
+export type PropertyValue = Primitive | Primitive[];
+
+/** Where the tracker keeps its ids between visits. localStorage on the web, MMKV in the mobile app. */
+export interface TrackerStorage {
+  get(key: string): string | null | undefined;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+}
+
+/** What the tracker needs to know about where the person is. Read on every event. */
+export interface PageContext {
+  /** The path or screen name. */
+  page?: string | undefined;
+  /** The URL's query string, for the UTM parameters. */
+  search?: string | undefined;
+  referrer?: string | undefined;
+}
+
+export interface TrackerOptions {
+  /** The journey-track service's ingest URL. Empty or unset: events are validated and passed to `onEvent`, never sent. */
+  endpoint?: string | undefined;
+  source: string;
+  platform: AnalyticsEvent['platform'];
+  storage: TrackerStorage;
+  deviceType?: AnalyticsEvent['device_type'];
+  appVersion?: string | undefined;
+  /** Read on every event. Web apps pass `webContext`. */
+  context?: (() => PageContext) | undefined;
+  /** Added to the properties of every event (the tenant, an experiment id). An event's own properties win. */
+  defaultProperties?: Record<string, unknown> | undefined;
+  /** Replaces the default HTTP POST. Resolve `false` (or throw) to have the batch retried. */
+  transport?: ((events: AnalyticsEvent[]) => Promise<boolean>) | undefined;
+  /** Sees every accepted event: log it in development. */
+  onEvent?: ((event: AnalyticsEvent) => void) | undefined;
+  /** Sees every rejected event and failed send. */
+  onError?: ((error: Error) => void) | undefined;
+  /** Events per request. Default 10. */
+  batchSize?: number;
+  /** Longest an event waits before it is sent. Default 5 s. */
+  flushIntervalMs?: number;
+  /** Events kept while the service is unreachable; the oldest are dropped first. Default 500. */
+  maxQueue?: number;
+  /** Inactivity that ends a session. Default 30 minutes. */
+  sessionTimeoutMs?: number;
+  /** Tries per batch before it is dropped. Default 3. */
+  maxAttempts?: number;
+  now?: () => number;
+  uuid?: () => string;
+}
+
+export interface Tracker {
+  /** Records an event. Returns false when it was rejected (see `onError`). */
+  track(
+    eventName: string,
+    properties?: Record<string, unknown>,
+    options?: { flowId?: string },
+  ): boolean;
+  /** Attaches the signed-in user to every later event. `null` on sign-out. */
+  identify(userId: string | null): void;
+  /** Sends everything queued. */
+  flush(): Promise<void>;
+}
+
+/** `<flow>_<object>_<action>`: lowercase words joined by underscores, two to five of them. */
+export const EVENT_NAME_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+){1,4}$/;
+const PROPERTY_KEY_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+/** A property named like personal data or a credential is refused, whatever its value. */
+const FORBIDDEN_KEY =
+  /(^|_)(phone|mobile|email|otp|password|passcode|token|secret|pan|aadhaar|dob|address)(_|$)/;
+/** A value that looks like a phone number or an email address is refused too. */
+const FORBIDDEN_VALUE = /(\b\d{10}\b)|(@[^\s@]+\.[^\s@]+)/;
+const MAX_STRING = 200;
+const MAX_LIST = 50;
+const MAX_PROPERTIES = 40;
+
+const KEY_ANONYMOUS = 'analytics.anonymous_id';
+const KEY_USER = 'analytics.user_id';
+const KEY_SESSION = 'analytics.session';
+
+type Utm = Pick<
+  AnalyticsEvent,
+  'utm_source' | 'utm_medium' | 'utm_campaign' | 'utm_term' | 'utm_content'
+>;
+interface Session {
+  id: string;
+  lastSeen: number;
+  isNew: boolean;
+  referrer: string | null;
+  utm: Utm;
+}
+
+const noUtm = (): Utm => ({
+  utm_source: null,
+  utm_medium: null,
+  utm_campaign: null,
+  utm_term: null,
+  utm_content: null,
+});
+
+/** The `utm_*` parameters of a query string, lowercased and trimmed. Missing ones are null. */
+export function parseUtm(search: string | undefined): Utm {
+  const utm = noUtm();
+  if (!search) return utm;
+  const params = new URLSearchParams(search);
+  for (const key of Object.keys(utm) as (keyof Utm)[]) {
+    const value = params.get(key)?.trim().toLowerCase();
+    if (value) utm[key] = value.slice(0, MAX_STRING);
+  }
+  return utm;
+}
+
+const hasUtm = (utm: Utm): boolean => Object.values(utm).some(Boolean);
+const sameUtm = (a: Utm, b: Utm): boolean =>
+  (Object.keys(a) as (keyof Utm)[]).every((key) => a[key] === b[key]);
+
+/**
+ * Checks a property bag and returns the clean copy, or the reason it was refused. Keys are lowercase snake_case; values
+ * are text (cut to 200 characters), numbers, booleans, null or lists of them; nothing that looks like personal data.
+ */
+export function cleanProperties(
+  properties: Record<string, unknown>,
+): { ok: true; value: Record<string, PropertyValue> } | { ok: false; reason: string } {
+  const entries = Object.entries(properties);
+  if (entries.length > MAX_PROPERTIES) {
+    return { ok: false, reason: `more than ${MAX_PROPERTIES} properties` };
+  }
+  const value: Record<string, PropertyValue> = {};
+  for (const [key, raw] of entries) {
+    if (!PROPERTY_KEY_PATTERN.test(key)) {
+      return { ok: false, reason: `property "${key}" is not lowercase snake_case` };
+    }
+    if (FORBIDDEN_KEY.test(key)) {
+      return { ok: false, reason: `property "${key}" is named like personal data or a credential` };
+    }
+    const cleaned = cleanValue(raw);
+    if (cleaned === undefined) {
+      return { ok: false, reason: `property "${key}" is not text, a number, a boolean or a list of them` };
+    }
+    const text = JSON.stringify(cleaned);
+    if (typeof cleaned !== 'number' && typeof cleaned !== 'boolean' && FORBIDDEN_VALUE.test(text)) {
+      return { ok: false, reason: `property "${key}" looks like a phone number or an email address` };
+    }
+    value[key] = cleaned;
+  }
+  return { ok: true, value };
+}
+
+function cleanValue(raw: unknown): PropertyValue | undefined {
+  if (!Array.isArray(raw)) return cleanPrimitive(raw);
+  const list: Primitive[] = [];
+  for (const item of raw.slice(0, MAX_LIST)) {
+    const cleaned = cleanPrimitive(item);
+    if (cleaned === undefined) return undefined;
+    list.push(cleaned);
+  }
+  return list;
+}
+
+function cleanPrimitive(raw: unknown): Primitive | undefined {
+  if (raw === null) return null;
+  if (typeof raw === 'string') return raw.slice(0, MAX_STRING);
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  return undefined;
+}
+
+export function createTracker(options: TrackerOptions): Tracker {
+  const now = options.now ?? Date.now;
+  const uuid = options.uuid ?? defaultUuid;
+  const batchSize = options.batchSize ?? 10;
+  const flushIntervalMs = options.flushIntervalMs ?? 5_000;
+  const maxQueue = options.maxQueue ?? 500;
+  const sessionTimeoutMs = options.sessionTimeoutMs ?? 30 * 60_000;
+  const maxAttempts = options.maxAttempts ?? 3;
+  const { storage } = options;
+  const endpoint = options.endpoint?.trim() || undefined;
+
+  let queue: { event: AnalyticsEvent; attempts: number }[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let sending: Promise<void> = Promise.resolve();
+
+  const fail = (message: string): void =>
+    options.onError?.(new Error(`analytics: ${message}`));
+
+  const read = (key: string): string | null => {
+    try {
+      return storage.get(key) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const write = (key: string, value: string | null): void => {
+    try {
+      if (value === null) storage.remove(key);
+      else storage.set(key, value);
+    } catch {
+      // Private browsing or a full disk: ids then last until the page closes, which is acceptable.
+    }
+  };
+
+  let userId = read(KEY_USER);
+  let anonymousId = read(KEY_ANONYMOUS);
+  let newAnonymous = false;
+  if (!anonymousId) {
+    anonymousId = `a_${uuid()}`;
+    newAnonymous = true;
+    write(KEY_ANONYMOUS, anonymousId);
+  }
+  let memorySession: Session | undefined;
+
+  function loadSession(): Session | undefined {
+    const raw = read(KEY_SESSION);
+    if (!raw) return memorySession;
+    try {
+      return JSON.parse(raw) as Session;
+    } catch {
+      return memorySession;
+    }
+  }
+
+  /** The current session, started again after the inactivity timeout or when a different campaign link is opened. */
+  function session(context: PageContext, at: number): Session {
+    const existing = loadSession();
+    const utm = parseUtm(context.search);
+    const expired = !existing || at - existing.lastSeen > sessionTimeoutMs;
+    const newCampaign = !!existing && hasUtm(utm) && !sameUtm(utm, existing.utm);
+    let current: Session;
+    if (expired || newCampaign) {
+      current = {
+        id: `s_${uuid()}`,
+        lastSeen: at,
+        // The first session of a new device, including a campaign link opened during that visit.
+        isNew: newAnonymous || (!expired && (existing?.isNew ?? false)),
+        referrer: context.referrer?.slice(0, 500) || null,
+        utm,
+      };
+      newAnonymous = false;
+    } else {
+      current = { ...existing, lastSeen: at };
+      // The campaign is the one the visit started with; a later page without UTM keeps it.
+    }
+    memorySession = current;
+    write(KEY_SESSION, JSON.stringify(current));
+    return current;
+  }
+
+  async function send(batch: { event: AnalyticsEvent; attempts: number }[]): Promise<void> {
+    const events = batch.map((item) => item.event);
+    let accepted = false;
+    try {
+      accepted = options.transport
+        ? await options.transport(events)
+        : await postJson(endpoint as string, events);
+    } catch (error) {
+      fail(`send failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (accepted) return;
+    const retry = batch
+      .map((item) => ({ ...item, attempts: item.attempts + 1 }))
+      .filter((item) => item.attempts < maxAttempts);
+    if (retry.length < batch.length) fail(`dropped ${batch.length - retry.length} events after ${maxAttempts} attempts`);
+    queue = [...retry, ...queue].slice(-maxQueue);
+  }
+
+  function flush(): Promise<void> {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    sending = sending.then(async () => {
+      // One pass: a batch that fails goes back on the queue for the next flush, not into a tight loop.
+      const pending = queue.splice(0, queue.length);
+      for (let index = 0; index < pending.length; index += batchSize) {
+        await send(pending.slice(index, index + batchSize));
+      }
+    });
+    return sending;
+  }
+
+  function schedule(): void {
+    if (timer !== undefined) return;
+    timer = setTimeout(() => void flush(), flushIntervalMs);
+    // Node only: a pending flush must not keep a process alive.
+    (timer as { unref?: () => void }).unref?.();
+  }
+
+  return {
+    identify(id) {
+      userId = id?.trim() || null;
+      write(KEY_USER, userId);
+    },
+
+    track(eventName, properties = {}, trackOptions = {}) {
+      if (!EVENT_NAME_PATTERN.test(eventName)) {
+        fail(`event name "${eventName}" must be lowercase words joined by underscores, like checkout_payment_selected`);
+        return false;
+      }
+      const cleaned = cleanProperties({ ...options.defaultProperties, ...properties });
+      if (!cleaned.ok) {
+        fail(`${eventName}: ${cleaned.reason}`);
+        return false;
+      }
+      const at = now();
+      const context = options.context?.() ?? {};
+      const current = session(context, at);
+      const event: AnalyticsEvent = {
+        event_id: uuid(),
+        event_name: eventName,
+        flow_id: trackOptions.flowId ?? null,
+        occurred_at: new Date(at).toISOString(),
+        session_id: current.id,
+        anonymous_id: anonymousId,
+        user_id: userId,
+        source: options.source,
+        platform: options.platform,
+        device_type: options.deviceType ?? 'Mobile/Tablet',
+        app_version: options.appVersion ?? null,
+        page: context.page?.slice(0, 500) ?? null,
+        referrer: current.referrer,
+        ...current.utm,
+        is_new_user: current.isNew,
+        properties: cleaned.value,
+      };
+      options.onEvent?.(event);
+      if (!endpoint && !options.transport) return true;
+      queue.push({ event, attempts: 0 });
+      if (queue.length > maxQueue) queue.splice(0, queue.length - maxQueue);
+      if (queue.length >= batchSize) void flush();
+      else schedule();
+      return true;
+    },
+
+    flush,
+  };
+}
+
+async function postJson(endpoint: string, events: AnalyticsEvent[]): Promise<boolean> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ events }),
+    // Lets the last batch leave while the page is closing.
+    keepalive: true,
+  });
+  return response.ok;
+}
+
+function defaultUuid(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  // Old runtimes: random enough for an id that is only a de-duplication key.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+    const random = (Math.random() * 16) | 0;
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+
+/** localStorage, or memory when it is unavailable. */
+export function webStorage(): TrackerStorage {
+  const memory = new Map<string, string>();
+  const local = (): Storage | undefined => {
+    try {
+      return globalThis.localStorage;
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    get: (key) => {
+      try {
+        return local()?.getItem(key) ?? memory.get(key) ?? null;
+      } catch {
+        return memory.get(key) ?? null;
+      }
+    },
+    set: (key, value) => {
+      memory.set(key, value);
+      try {
+        local()?.setItem(key, value);
+      } catch {
+        // Kept in memory.
+      }
+    },
+    remove: (key) => {
+      memory.delete(key);
+      try {
+        local()?.removeItem(key);
+      } catch {
+        // Already gone from memory.
+      }
+    },
+  };
+}
+
+/** The page's path, query string and referrer. */
+export function webContext(): PageContext {
+  const location = globalThis.location;
+  return {
+    page: location ? location.pathname : undefined,
+    search: location ? location.search : undefined,
+    referrer: globalThis.document?.referrer || undefined,
+  };
+}
+
+/** Desktop or Mobile/Tablet, from the browser's user agent. */
+export function webDeviceType(): AnalyticsEvent['device_type'] {
+  const agent = globalThis.navigator?.userAgent ?? '';
+  return /Mobi|Android|iPhone|iPad|iPod|Tablet/i.test(agent) ? 'Mobile/Tablet' : 'Desktop';
+}
+
+/** Sends what is queued when the tab is hidden or closed, which is the last chance a browser gives. */
+export function flushOnPageHide(tracker: Tracker): void {
+  const document = globalThis.document;
+  if (!document) return;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void tracker.flush();
+  });
+  globalThis.addEventListener?.('pagehide', () => void tracker.flush());
+}

@@ -3,9 +3,17 @@
 interface ImportMetaEnv {
 <% if (hasApi) { %>  /** Where the API is served. Defaults to `http://localhost:3000`. */
   readonly VITE_API_URL?: string;
-<% } %>  /** Sentry DSN. Leave empty to turn error reporting off. */
-  readonly VITE_SENTRY_DSN?: string;
-}
+<% } %>  /** OpenObserve host, without the scheme: `openobserve.example.com`. */
+  readonly VITE_OPENOBSERVE_SITE?: string;
+  /** OpenObserve organization. Defaults to the project name. */
+  readonly VITE_OPENOBSERVE_ORG?: string;
+  /** The organization's RUM client token. Empty turns error reporting off. */
+  readonly VITE_OPENOBSERVE_CLIENT_TOKEN?: string;
+<% if (hasAnalytics) { %>  /** The journey-track service's ingest URL. Empty turns user-event tracking off. */
+  readonly VITE_ANALYTICS_ENDPOINT?: string;
+  /** Sent with every event as `app_version`. */
+  readonly VITE_APP_VERSION?: string;
+<% } %>}
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;

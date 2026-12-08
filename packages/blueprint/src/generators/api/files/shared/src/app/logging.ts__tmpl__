@@ -1,15 +1,42 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { hostname } from 'node:os';
+import {
+  Injectable,
+  Logger as NestLogger,
+  Module,
+  type INestApplicationContext,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
+import { multistream, type DestinationStream, type Level } from 'pino';
 import type { Env } from '<%= scope %>/platform-config';
+import { OpenObserveStream } from './openobserve-stream';
 
-/** Never written to a log line. */
+/** The `service` field on every line this app writes. Alerts and searches filter on it. */
+export const SERVICE = '<%= service %>';
+
+const SECRET_FIELDS = [
+  'password',
+  'token',
+  'accessToken',
+  'refreshToken',
+  'secret',
+];
+
+/**
+ * Never written to a log line. A backstop only: do not pass secrets or
+ * personal data to the logger in the first place (docs/observability.md).
+ */
 export const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["proxy-authorization"]',
   'res.headers["set-cookie"]',
+  // Top-level fields, and the same names one object down.
+  ...SECRET_FIELDS,
+  ...SECRET_FIELDS.map((field) => `*.${field}`),
 ];
 
 /** Reuses the caller's `x-request-id`, or makes one, and returns it on the response. */
@@ -20,28 +47,113 @@ export function requestId(req: IncomingMessage, res: ServerResponse): string {
   return id;
 }
 
-/** pino via nestjs-pino: JSON lines, pretty in development, one request id per request. */
+/** 5xx and thrown errors are `error`, other 4xx are `warn`, the rest `info`. */
+export function requestLogLevel(
+  _req: IncomingMessage,
+  res: ServerResponse,
+  error?: Error,
+): Level {
+  if (error || res.statusCode >= 500) return 'error';
+  if (res.statusCode >= 400) return 'warn';
+  return 'info';
+}
+
+/**
+ * Owns the OpenObserve destination, so its last lines are sent when the app
+ * shuts down. With no OPENOBSERVE_URL there is no destination and logs go to
+ * stdout only.
+ */
+@Injectable()
+export class LogShipper implements OnApplicationShutdown {
+  readonly stream: OpenObserveStream | undefined;
+
+  constructor(config: ConfigService<Env, true>) {
+    const url = config.get('OPENOBSERVE_URL', { infer: true });
+    const user = config.get('OPENOBSERVE_USER', { infer: true });
+    const token = config.get('OPENOBSERVE_TOKEN', { infer: true });
+    this.stream =
+      url && user && token
+        ? new OpenObserveStream({
+            url,
+            user,
+            token,
+            organization: config.get('OPENOBSERVE_ORG', { infer: true }),
+            stream: config.get('OPENOBSERVE_STREAM', { infer: true }),
+          })
+        : undefined;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.stream?.close();
+  }
+}
+
+@Module({ providers: [LogShipper], exports: [LogShipper] })
+class LogShipperModule {}
+
+/**
+ * pino via nestjs-pino. Every line is one JSON object with the fields
+ * described in docs/observability.md; development prints them on one
+ * coloured line instead. Lines go to stdout and, when OPENOBSERVE_URL is set,
+ * to OpenObserve.
+ */
 export const AppLoggerModule = LoggerModule.forRootAsync({
-  inject: [ConfigService],
-  useFactory: (config: ConfigService<Env, true>) => {
-    const isDevelopment =
-      config.get('NODE_ENV', { infer: true }) === 'development';
-    return {
-      pinoHttp: {
-        level: config.get('LOG_LEVEL', { infer: true }),
-        genReqId: requestId,
-        redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
-        autoLogging: {
-          ignore: (req: IncomingMessage) =>
-            req.url?.startsWith('/health') ?? false,
-        },
-        transport: isDevelopment
-          ? {
+  imports: [LogShipperModule],
+  inject: [ConfigService, LogShipper],
+  useFactory: (config: ConfigService<Env, true>, shipper: LogShipper) => {
+    const env = config.get('NODE_ENV', { infer: true });
+    const pretty = env === 'development' && !shipper.stream;
+    const options = {
+      level: config.get('LOG_LEVEL', { infer: true }),
+      base: { service: SERVICE, env, host: hostname() },
+      genReqId: requestId,
+      customLogLevel: requestLogLevel,
+      // Lines logged inside a request carry its id as `reqId`, not the whole request.
+      quietReqLogger: true,
+      redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
+      autoLogging: {
+        ignore: (req: IncomingMessage) => req.url?.startsWith('/health') ?? false,
+      },
+      ...(pretty
+        ? {
+            transport: {
               target: 'pino-pretty',
               options: { singleLine: true, colorize: true },
-            }
-          : undefined,
-      },
+            },
+          }
+        : {
+            // `level` as a word and `_timestamp` as RFC 3339: what OpenObserve
+            // filters and orders on.
+            formatters: { level: (label: string) => ({ level: label }) },
+            timestamp: () => `,"_timestamp":"${new Date().toISOString()}"`,
+          }),
     };
+    if (!shipper.stream) return { pinoHttp: options };
+
+    // pino already filtered by LOG_LEVEL, so both destinations take every line.
+    const destination: DestinationStream = multistream([
+      { level: 'trace', stream: process.stdout },
+      { level: 'trace', stream: shipper.stream },
+    ]);
+    return { pinoHttp: [options, destination] };
   },
 });
+
+/**
+ * Logs what would otherwise reach stderr only as plain text: an exception
+ * nothing caught, and a rejected promise nobody awaited. Either leaves the
+ * process in an unknown state, so, as Node does by default, the app exits
+ * (after sending its last lines) and pm2 starts it again.
+ */
+export function logProcessErrors(app: INestApplicationContext): void {
+  const logger = new NestLogger('Process');
+  const shipper = app.get(LogShipper);
+  const crash = (message: string) => (error: unknown) => {
+    logger.fatal({ err: error }, message);
+    const exit = () => process.exit(1);
+    if (shipper.stream) void shipper.stream.close().finally(exit);
+    else exit();
+  };
+  process.on('uncaughtException', crash('uncaught exception'));
+  process.on('unhandledRejection', crash('unhandled promise rejection'));
+}

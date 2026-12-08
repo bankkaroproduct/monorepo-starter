@@ -190,6 +190,20 @@ describe('mobile generator', () => {
       ]);
     });
 
+    it('reports JavaScript errors to OpenObserve, not Sentry', () => {
+      const main = tree.read(`${APP}/src/main.tsx`, 'utf-8');
+      expect(main).toContain('initErrorReporting();');
+      expect(tree.read(`${APP}/src/lib/error-reporting.ts`, 'utf-8')).toContain(
+        '/rum/v1/',
+      );
+      expect(tree.read(`${APP}/src/config/env.ts`, 'utf-8')).toContain(
+        "process.env.EXPO_PUBLIC_OPENOBSERVE_ORG || 'demo-app'",
+      );
+      expect(
+        readJson(tree, `${APP}/package.json`).dependencies,
+      ).not.toHaveProperty('@sentry/react-native');
+    });
+
     it('uses Metro and Babel as the spec lays out', () => {
       const metro = tree.read(`${APP}/metro.config.js`, 'utf-8');
       expect(metro).toContain("require('expo/metro-config')");

@@ -74,6 +74,11 @@
       "factory": "./dist/generators/mobile/generator",
       "schema": "./dist/generators/mobile/schema.json",
       "description": "Create the bare React Native app with Expo modules (apps/mobile)"
+    },
+    "instrumentation": {
+      "factory": "./dist/generators/instrumentation/generator",
+      "schema": "./dist/generators/instrumentation/schema.json",
+      "description": "Generate packages/analytics (the user-event tracker) and, with PostgreSQL, the user_events table and the journey-writer database user"
     }
   }
 }

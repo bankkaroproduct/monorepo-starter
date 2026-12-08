@@ -1,12 +1,13 @@
 import '../global.css';
 import { registerRootComponent } from 'expo';
 import App from './App';
-import { setupApiClient } from './lib/api';
-import { initSentry, withSentry } from './lib/sentry';
+<% if (hasAnalytics) { %>import './lib/analytics';
+<% } %>import { setupApiClient } from './lib/api';
+import { initErrorReporting } from './lib/error-reporting';
 
-initSentry();
+initErrorReporting();
 setupApiClient();
 
 // Registers the root component as "main", the name the native projects ask
 // for. EAS Update publishes this same entry.
-registerRootComponent(withSentry(App));
+registerRootComponent(App);

@@ -5,7 +5,6 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 
 export interface ApiError {
   status: number;
@@ -61,7 +60,8 @@ export function toApiError(exception: unknown): ApiError {
 
 /**
  * Every failed request answers `{ error: { code, message } }`. Unexpected
- * errors are logged and sent to Sentry; deliberate HttpExceptions are not.
+ * errors are logged at `error` level with the stack under `err`, which is what
+ * the OpenObserve alerts count; deliberate HttpExceptions are not.
  */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -70,12 +70,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const error = toApiError(exception);
     if (!(exception instanceof HttpException)) {
-      Sentry.captureException(exception);
-      this.logger.error(
-        exception instanceof Error
-          ? (exception.stack ?? exception.message)
-          : String(exception),
-      );
+      this.logger.error({ err: exception }, 'unhandled error');
     }
     host
       .switchToHttp()

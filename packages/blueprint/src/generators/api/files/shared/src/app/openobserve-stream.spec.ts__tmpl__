@@ -1,0 +1,64 @@
+import { ingestUrl, OpenObserveStream } from './openobserve-stream';
+
+const options = {
+  url: 'https://openobserve.test/',
+  organization: 'demo',
+  stream: 'server',
+  user: 'ingest',
+  token: 'secret',
+};
+
+function stream(status = 200, batchSize = 2) {
+  const fetch = vi.fn(async () => new Response(null, { status }));
+  const destination = new OpenObserveStream({
+    ...options,
+    batchSize,
+    flushIntervalMs: 60_000,
+    fetch: fetch as unknown as typeof globalThis.fetch,
+  });
+  return { destination, fetch };
+}
+
+describe('ingestUrl', () => {
+  it('points at the multi-line endpoint of the stream', () => {
+    expect(ingestUrl(options)).toBe(
+      'https://openobserve.test/api/demo/server/_multi',
+    );
+  });
+});
+
+describe('OpenObserveStream', () => {
+  it('posts a full batch as newline-delimited JSON with basic auth', async () => {
+    const { destination, fetch } = stream();
+    destination.write('{"msg":"a"}\n');
+    destination.write('{"msg":"b"}\n');
+    await destination.close();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://openobserve.test/api/demo/server/_multi');
+    expect(init.body).toBe('{"msg":"a"}\n{"msg":"b"}');
+    expect((init.headers as Record<string, string>)['authorization']).toBe(
+      `Basic ${Buffer.from('ingest:secret').toString('base64')}`,
+    );
+  });
+
+  it('sends what is left when it is closed', async () => {
+    const { destination, fetch } = stream(200, 100);
+    destination.write('{"msg":"only"}\n');
+    expect(fetch).not.toHaveBeenCalled();
+    await destination.close();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('never throws when OpenObserve rejects the lines', async () => {
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    const { destination } = stream(401, 1);
+    destination.write('{"msg":"a"}\n');
+    await expect(destination.close()).resolves.toBeUndefined();
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('HTTP 401'));
+    stderr.mockRestore();
+  });
+});

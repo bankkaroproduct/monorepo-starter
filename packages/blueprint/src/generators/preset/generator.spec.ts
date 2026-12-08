@@ -41,6 +41,80 @@ describe('preset generator', () => {
     expect(agents).toContain('apps/worker');
     expect(agents).toContain('Bare React Native');
     expect(tree.read('pnpm-workspace.yaml', 'utf-8')).toContain('react-native');
+
+    const env = tree.read('.env.example', 'utf-8');
+    expect(env).toContain('OPENOBSERVE_URL=');
+    expect(env).toContain('OPENOBSERVE_ORG=example');
+    expect(env).not.toContain('SENTRY');
+
+    const observability = tree.read('docs/observability.md', 'utf-8') ?? '';
+    for (const expected of [
+      '| `apps/api` | `server` | `api` |',
+      '| `apps/worker` | `server` | `worker` |',
+      '| `apps/mobile` | `_rumlog` | `mobile` |',
+      '`example – production alerts`',
+      '`server crashed`',
+      '`client errors`',
+      'CloudWatch and Zabbix',
+    ]) {
+      expect(observability).toContain(expected);
+    }
+    expect(observability).not.toContain('apps/marketing');
+
+    const instrumentation = tree.read('docs/instrumentation.md', 'utf-8') ?? '';
+    for (const expected of [
+      '`apps/platform`, `apps/admin`',
+      '`apps/mobile`',
+      '@example/analytics',
+      'CreateUserEvents',
+      'journey-writer.sql',
+    ]) {
+      expect(instrumentation).toContain(expected);
+    }
+    expect(instrumentation).not.toContain('apps/marketing');
+    expect(tree.read('AGENTS.md', 'utf-8')).toContain(
+      'docs/instrumentation.md',
+    );
+  });
+
+  it('says the table is not generated for a SQLite project, and drops the page when no app tracks events', async () => {
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'tool',
+      platform: true,
+      database: 'sqlite',
+    });
+    expect(tree.read('docs/instrumentation.md', 'utf-8')).toContain(
+      'the table is not generated',
+    );
+
+    const apiOnly = createTreeWithEmptyWorkspace();
+    await presetGenerator(apiOnly, {
+      skipProjects: true,
+      name: 'svc',
+      api: true,
+      database: 'none',
+    });
+    expect(apiOnly.exists('docs/instrumentation.md')).toBe(false);
+    expect(apiOnly.read('AGENTS.md', 'utf-8')).not.toContain(
+      'docs/instrumentation.md',
+    );
+  });
+
+  it('documents client error reporting only for a marketing-only project', async () => {
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'site',
+      marketing: true,
+    });
+
+    const observability = tree.read('docs/observability.md', 'utf-8') ?? '';
+    expect(observability).toContain(
+      '| `apps/marketing` | `_rumlog` | `marketing` |',
+    );
+    expect(observability).not.toContain('OPENOBSERVE_URL');
+    expect(observability).not.toContain('Logging conventions (server)');
+    expect(observability).not.toContain('`server errors`');
   });
 
   it('omits backend files for a marketing-only project', async () => {

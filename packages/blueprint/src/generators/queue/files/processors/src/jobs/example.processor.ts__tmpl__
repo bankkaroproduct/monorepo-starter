@@ -1,6 +1,5 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import type { Job } from 'bullmq';
 import {
   EXAMPLE_JOBS,
@@ -34,26 +33,35 @@ export class ExampleProcessor extends WorkerHost {
   private itemCreated(job: Job) {
     // Redis is untrusted input: validate again even though the producer did.
     const payload = itemCreatedJobSchema.parse(job.data);
-    this.logger.log(`item ${payload.itemId} created: "${payload.name}"`);
+    // A fixed message, and the values as fields: see docs/observability.md.
+    this.logger.log({ itemId: payload.itemId }, 'item created');
     return { itemId: payload.itemId };
   }
 
   private heartbeat(job: Job) {
     heartbeatJobSchema.parse(job.data);
-    this.logger.log(`heartbeat ${job.id}`);
+    this.logger.log({ jobId: job.id }, 'heartbeat');
     return { ok: true as const };
   }
 
-  /** Reports a job once it has used its last attempt; earlier failures are retried. */
+  /**
+   * A failure that will be retried is a warning; the last attempt failing is
+   * an error, which the OpenObserve alerts count.
+   */
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
     const attempts = job?.opts.attempts ?? 1;
-    if (job && job.attemptsMade < attempts) return;
-    this.logger.error(
-      `job ${job?.name ?? 'unknown'} ${job?.id ?? ''} failed: ${error.message}`,
-    );
-    Sentry.captureException(error, {
-      tags: { queue: QUEUE_NAMES.example, job: job?.name ?? 'unknown' },
-    });
+    const fields = {
+      err: error,
+      queue: QUEUE_NAMES.example,
+      job: job?.name ?? 'unknown',
+      jobId: job?.id,
+      attempt: job?.attemptsMade,
+    };
+    if (job && job.attemptsMade < attempts) {
+      this.logger.warn(fields, 'job attempt failed');
+      return;
+    }
+    this.logger.error(fields, 'job failed');
   }
 }

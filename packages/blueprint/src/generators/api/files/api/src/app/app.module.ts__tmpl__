@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { SentryModule } from '@sentry/nestjs/setup';
 import { ConfigModule } from '<%= scope %>/platform-config';
 <% if (hasDatabase) { %>import { DatabaseModule } from '<%= scope %>/platform-database';
 <% } %><% if (hasJobs) { %>import {
@@ -26,7 +25,6 @@ const THROTTLERS = [{ name: 'default', ttl: 60_000, limit: 120 }];
 
 @Module({
   imports: [
-    SentryModule.forRoot(),
     ConfigModule,
     AppLoggerModule,
 <% if (redis) { %>    RedisModule,

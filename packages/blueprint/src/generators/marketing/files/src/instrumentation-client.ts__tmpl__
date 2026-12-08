@@ -1,14 +1,24 @@
-import * as Sentry from '@sentry/nextjs';
+import { openobserveLogs } from '@openobserve/browser-logs';
+<% if (hasAnalytics) { %>// Starts user-event tracking (src/lib/analytics.ts).
+import './lib/analytics';
+<% } %>
+// Next.js runs this file in the browser before the app starts. Browser errors go
+// to OpenObserve (the `_rumlog` stream, `service` 'marketing') only when a client
+// token is set; without one nothing is initialised.
+const clientToken = process.env.NEXT_PUBLIC_OPENOBSERVE_CLIENT_TOKEN;
+const site = process.env.NEXT_PUBLIC_OPENOBSERVE_SITE;
 
-// Next.js runs this file in the browser before the app starts. Sentry reports errors
-// only when a DSN is set (NEXT_PUBLIC_SENTRY_DSN); without one nothing is initialised.
-const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
-
-if (dsn) {
-  Sentry.init({
-    dsn,
-    environment: process.env.NODE_ENV,
+if (clientToken && site) {
+  openobserveLogs.init({
+    clientToken,
+    site,
+    organizationIdentifier:
+      process.env.NEXT_PUBLIC_OPENOBSERVE_ORG || '<%= name %>',
+    service: 'marketing',
+    env: process.env.NODE_ENV,
+    // Uncaught errors, unhandled rejections and failed network requests, plus console.error.
+    forwardErrorsToLogs: true,
+    forwardConsoleLogs: ['error'],
+    sessionSampleRate: 100,
   });
 }
-
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

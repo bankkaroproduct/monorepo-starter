@@ -1,0 +1,184 @@
+# Observability
+
+How this project's errors are found and who hears about them.
+
+| What                                         | Where                                 | Owned by             |
+| -------------------------------------------- | ------------------------------------- | -------------------- |
+| Application logs and code errors             | OpenObserve, organization `<%= name %>` (production) | This team |
+| Alerts on those errors                       | OpenObserve → the project's Teams channel | This team        |
+| Hosts, processes, disk, memory, uptime       | CloudWatch and Zabbix                 | Infrastructure team  |
+
+CloudWatch and Zabbix need nothing in this repository. When handing a deployment to the infrastructure team, give them what is listed under [Handing over a deployment](#handing-over-a-deployment).
+
+## Where the logs go
+
+One OpenObserve organization per project and environment: `<%= name %>` for production, `<%= name %>-staging` for staging. Every app of this repo is searched and alerted on in one place, and staging never sets off a production alert. (`NODE_ENV` is `production` on staging servers too, so it cannot tell them apart.)
+
+| App | Stream | `service` | How |
+| --- | ------ | --------- | --- |
+<% if (apps.api) { %>| `apps/api` | `server` | `api` | pino JSON lines, shipped by the app (`src/app/logging.ts`) and also written to stdout |
+<% } %><% if (jobs === 'worker') { %>| `apps/worker` | `server` | `worker` | the same as the API |
+<% } %><% if (apps.platform) { %>| `apps/platform` | `_rumlog` | `platform` | `@openobserve/browser-logs` (`src/instrument.ts`) |
+<% } %><% if (apps.admin) { %>| `apps/admin` | `_rumlog` | `admin` | `@openobserve/browser-logs` (`src/instrument.ts`) |
+<% } %><% if (apps.marketing) { %>| `apps/marketing` | `_rumlog` | `marketing` | `@openobserve/browser-logs` (`src/instrumentation-client.ts`), browser only |
+<% } %><% if (hasMobile) { %>| `apps/mobile` | `_rumlog` | `mobile` | uncaught JavaScript errors (`src/lib/error-reporting.ts`); native crashes are not reported |
+<% } %>
+Every app sends nothing until its OpenObserve variables are set, so local development stays offline.<% if (apps.api) { %> In production the server apps refuse to start without `OPENOBSERVE_URL`.<% } %>
+<% if (apps.api) { %>
+## Logging conventions (server)
+
+Every line is one JSON object. These fields are added for you:
+
+| Field        | Example                      | Meaning                                                       |
+| ------------ | ---------------------------- | ------------------------------------------------------------- |
+| `_timestamp` | `2026-12-08T10:15:02.120Z`   | When the line was written (RFC 3339)                          |
+| `level`      | `error`                      | `fatal`, `error`, `warn`, `info`, `debug` or `trace`          |
+| `msg`        | `order sync failed`          | What happened                                                 |
+| `service`    | `api`                        | Which app wrote it                                            |
+| `env`        | `production`                 | `NODE_ENV`                                                    |
+| `host`       | `ip-10-0-1-12`               | The machine                                                   |
+| `context`    | `OrdersService`              | The class that logged it                                      |
+| `reqId`      | `5f0c…`                      | The request it belongs to: the caller's `x-request-id`, or a new id |
+| `err`        | `{ type, message, stack }`   | The error, when one is logged                                 |
+
+Each request is also logged once when it completes, with `req`, `res` and `responseTime`; `/health` is left out.
+
+### Rules
+
+1. **Use the Nest logger, never `console`.** One per class:
+
+   ```ts
+   private readonly logger = new Logger(OrdersService.name);
+   ```
+
+2. **A fixed message, values as fields.** The message says what happened, in a few lowercase words, and never contains a value. Values go in the object before it. Alerts and searches group by message, so `order 42 failed` and `order 43 failed` would count as two different problems.
+
+   ```ts
+   this.logger.log({ orderId, amount }, 'order placed');        // yes
+   this.logger.log(`order ${orderId} placed for ${amount}`);    // no
+   ```
+
+3. **Errors go in `err`, logged once, where they are handled.** Do not log and rethrow; whoever catches it logs it. Errors that reach the exception filter are already logged.
+
+   ```ts
+   this.logger.error({ err, orderId }, 'order sync failed');
+   ```
+
+4. **Pick the level by what someone must do about it.**
+
+   | Level   | Use for                                                                         | Alerted                |
+   | ------- | ------------------------------------------------------------------------------- | ---------------------- |
+   | `fatal` | The process cannot continue and is about to exit                                | At once                |
+   | `error` | A bug or a failure nobody recovered from: someone has to look                   | Yes                    |
+   | `warn`  | A failure that was expected and handled: a 4xx, a retry, a fallback             | No; searched when needed |
+   | `info`  | A business event or a lifecycle step: started, order placed, job finished      | No                     |
+   | `debug` | Detail for working on the code. Off in production (`LOG_LEVEL=info`)            | No                     |
+
+   An `error` that is not a real problem trains people to ignore the channel. Use `warn` for it, or fix the cause.
+
+5. **Field names** are camelCase. Ids are `<thing>Id` (`orderId`, `userId`); durations are `durationMs`; counts are `<things>Count`.
+
+6. **Never log** passwords, tokens, API keys, authorization or cookie headers, request or response bodies, or personal data: names, email addresses, phone numbers, addresses, PAN, card or bank details. Log the id of the record instead. `REDACTED_PATHS` in `src/app/logging.ts` is a backstop, not permission.
+
+7. **Pass `x-request-id` on.** A call to another service sends the current request id in `x-request-id`, so one search finds the whole chain.
+<% } %><% if (hasWeb || hasMobile) { %>
+## Error reporting (clients)
+
+Uncaught errors are reported without any code.<% if (hasWeb) { %> The web SDK also reports unhandled promise rejections, failed network requests and every `console.error`, so do not use `console.error` for something that is not an error.<% } %>
+
+An error that the app catches and shows to the user is reported explicitly, with a little context and no personal data:
+
+```ts
+reportError(error, { screen: 'checkout', orderId });
+```
+<% } %>
+## Configuration
+
+| Variable | Where | Value |
+| -------- | ----- | ----- |
+<% if (apps.api) { %>| `OPENOBSERVE_URL` | server `.env` | `https://<openobserve host>`. Required in production |
+| `OPENOBSERVE_ORG` | server `.env` | `<%= name %>` (the default) in production, `<%= name %>-staging` on staging |
+| `OPENOBSERVE_STREAM` | server `.env` | `server` (the default) |
+| `OPENOBSERVE_USER`, `OPENOBSERVE_TOKEN` | server `.env` | The name and value of the organization's ingestion token |
+| `LOG_LEVEL` | server `.env` | `info` in production |
+<% } %><% if (apps.platform || apps.admin) { %>| `VITE_OPENOBSERVE_SITE`, `VITE_OPENOBSERVE_ORG`, `VITE_OPENOBSERVE_CLIENT_TOKEN` | build environment of `apps/platform`<% if (apps.admin) { %>, `apps/admin`<% } %> | OpenObserve host (no `https://`), the organization, its RUM client token |
+<% } %><% if (apps.marketing) { %>| `NEXT_PUBLIC_OPENOBSERVE_SITE`, `NEXT_PUBLIC_OPENOBSERVE_ORG`, `NEXT_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` | build environment of `apps/marketing` | The same three values |
+<% } %><% if (hasMobile) { %>| `EXPO_PUBLIC_OPENOBSERVE_SITE`, `EXPO_PUBLIC_OPENOBSERVE_ORG`, `EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` | `env` of each profile in `apps/mobile/eas.json` | The same three values |
+<% } %>
+The ingestion token can write to any stream of the organization and stays on the servers. The RUM client token is made to ship inside web pages and apps: it can only send RUM data.
+
+## Setting up OpenObserve (once per project)
+
+1. Create the organizations `<%= name %>` and `<%= name %>-staging`. Do the next steps in each.
+<% if (apps.api) { %>1. Create an ingestion token (Management → Ingestion tokens). Put its name in `OPENOBSERVE_USER` and its value in `OPENOBSERVE_TOKEN` in the server env file of each environment.
+<% } %><% if (hasWeb || hasMobile) { %>1. Copy the organization's RUM client token (Data sources → Real User Monitoring) into the client variables above.
+<% } %>1. Deploy to staging, trigger an error on purpose in each app, and check that it shows up in `<%= name %>-staging` with the right `service`.
+1. Set up the Teams channel and the alerts below in `<%= name %>`.
+
+## Teams channel
+
+One channel per project, for everything in this repository: server and client errors alike, so a problem a customer hits is in one place whichever app it started in.
+
+- **Name:** `<%= name %> – production alerts`.
+- **Members:** the developers who work on this project, its QA, its product owner, and the infrastructure contact for its servers.
+- **Rule:** whoever picks up an alert replies in its thread before starting, so two people do not chase the same thing; the reply ends with the cause and the fix.
+
+To let OpenObserve post to it:
+
+1. In the channel, open **⋯ → Workflows** and choose **Send webhook alerts to a channel** (or "Post to a channel when a webhook request is received"). Copy the URL it gives you. It is a secret: anyone with it can post to the channel.
+2. In OpenObserve, **Management → Templates → Add template**, type Web hook, named `teams`, with this body:
+
+   ```json
+   {
+     "type": "message",
+     "attachments": [
+       {
+         "contentType": "application/vnd.microsoft.card.adaptive",
+         "content": {
+           "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+           "type": "AdaptiveCard",
+           "version": "1.4",
+           "body": [
+             { "type": "TextBlock", "size": "Large", "weight": "Bolder", "wrap": true, "text": "{alert_name}" },
+             {
+               "type": "FactSet",
+               "facts": [
+                 { "title": "Stream", "value": "{stream_name}" },
+                 { "title": "Matches", "value": "{alert_count}" },
+                 { "title": "From", "value": "{alert_start_time}" },
+                 { "title": "To", "value": "{alert_end_time}" }
+               ]
+             }
+           ],
+           "actions": [{ "type": "Action.OpenUrl", "title": "Open in OpenObserve", "url": "{alert_url}" }]
+         }
+       }
+     ]
+   }
+   ```
+
+   `{alert_url}` links back only when the OpenObserve server has `ZO_WEB_URL` set.
+
+3. **Management → Alert destinations → Add destination**: type Webhook, method POST, the URL from step 1, template `teams`.
+
+## Alerts
+
+Create these in the `<%= name %>` organization, all sending to the Teams destination. If staging needs watching too, create the same alerts in `<%= name %>-staging` with a destination for a separate, quieter channel.
+
+| Alert | Stream | Query (SQL mode) | Check every / look back | Fires when | Cool-down |
+| ----- | ------ | ---------------- | ----------------------- | ---------- | --------- |
+<% if (apps.api) { %>| `server crashed` | `server` | `SELECT service, msg, count(*) AS events FROM "server" WHERE level = 'fatal' GROUP BY service, msg` | 1 min / 5 min | events ≥ 1 | 10 min |
+| `server errors` | `server` | `SELECT service, msg, count(*) AS events FROM "server" WHERE level = 'error' GROUP BY service, msg` | 5 min / 5 min | events ≥ 1 | 30 min |
+| `server error spike` | `server` | `SELECT service, count(*) AS events FROM "server" WHERE level IN ('error', 'fatal') GROUP BY service` | 5 min / 15 min | events ≥ 50 | 30 min |
+<% } %><% if (hasWeb || hasMobile) { %>| `client errors` | `_rumlog` | `SELECT service, message, count(*) AS events FROM "_rumlog" WHERE status = 'error' GROUP BY service, message` | 10 min / 10 min | events ≥ 10 | 60 min |
+<% } %>
+Start with these thresholds and change them when the channel is too noisy or too quiet; record the change here. A new kind of failure that needs its own alert is added to this table in the same pull request as the code.
+
+## Handing over a deployment
+
+The infrastructure team sets up CloudWatch and Zabbix. Give them:
+<% if (apps.api) { %>
+- The pm2 process names and ports from `deploy/config.sh` and the env file.
+- The health endpoints: `GET /health/live` (the process is up) and `GET /health/ready` (its dependencies answer)<% if (jobs === 'worker') { %>, on both the API and the worker port<% } %>.
+- That logs are also written to stdout as JSON, if they collect pm2 logs.
+<% } %>- The Teams channel above, so they know where application alerts go.

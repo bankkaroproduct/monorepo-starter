@@ -9,7 +9,8 @@
 // instead; the `dev` and `build` targets build it first.
 <% } %>const sourcePackages = {
   '<%= designSystem %>': '../../<%= designSystemRoot %>/src/index.ts',
-};
+<% if (hasAnalytics) { %>  '<%= analytics %>': '../../<%= analyticsRoot %>/src/index.ts',
+<% } %>};
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

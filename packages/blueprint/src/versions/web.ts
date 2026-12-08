@@ -62,7 +62,6 @@ export const webVersions: Record<string, string> = {
   'eslint-config-next': '16.5.0',
   '@next/eslint-plugin-next': '16.5.0',
 
-  // Error reporting
-  '@sentry/react': '11.23.0',
-  '@sentry/nextjs': '11.23.0',
+  // Browser error and log reporting to OpenObserve
+  '@openobserve/browser-logs': '0.4.3',
 };

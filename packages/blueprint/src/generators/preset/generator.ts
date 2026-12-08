@@ -69,6 +69,9 @@ export function writeBaseline(tree: Tree, options: ManifestInput): Manifest {
   if (!apps.api) {
     tree.delete('.env.example');
   }
+  if (!(apps.platform || apps.admin || apps.marketing || apps.mobile)) {
+    tree.delete('docs/instrumentation.md');
+  }
 
   return manifest;
 }

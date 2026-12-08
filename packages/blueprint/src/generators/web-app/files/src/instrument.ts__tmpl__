@@ -1,12 +1,30 @@
-import * as Sentry from '@sentry/react';
+import { openobserveLogs } from '@openobserve/browser-logs';
 
-// Sentry reports errors only when a DSN is set (VITE_SENTRY_DSN). Without one, for
-// example in local development, nothing is initialised and nothing is sent.
-const dsn = import.meta.env.VITE_SENTRY_DSN;
+// Browser errors go to OpenObserve (the `_rumlog` stream, `service` '<%= appName %>')
+// only when a client token is set. Without one, for example in local
+// development, nothing is initialised and nothing is sent.
+const clientToken = import.meta.env.VITE_OPENOBSERVE_CLIENT_TOKEN;
+const site = import.meta.env.VITE_OPENOBSERVE_SITE;
 
-if (dsn) {
-  Sentry.init({
-    dsn,
-    environment: import.meta.env.MODE,
+if (clientToken && site) {
+  openobserveLogs.init({
+    clientToken,
+    site,
+    organizationIdentifier: import.meta.env.VITE_OPENOBSERVE_ORG || '<%= name %>',
+    service: '<%= appName %>',
+    env: import.meta.env.MODE,
+    // Uncaught errors, unhandled rejections and failed network requests, plus console.error.
+    forwardErrorsToLogs: true,
+    forwardConsoleLogs: ['error'],
+    sessionSampleRate: 100,
   });
+}
+
+/** Reports an error that was caught and shown to the user. A no-op without a client token. */
+export function reportError(error: unknown, context: Record<string, unknown> = {}): void {
+  openobserveLogs.logger.error(
+    error instanceof Error ? error.message : 'non-error thrown',
+    context,
+    error instanceof Error ? error : new Error(String(error)),
+  );
 }

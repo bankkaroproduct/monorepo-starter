@@ -33,7 +33,9 @@ export async function workerGenerator(
   const tasks: GeneratorCallback[] = [];
 
   tasks.push(await createServerApp(tree, manifest, 'worker'));
-  renderServerFiles(tree, manifest, SHARED_APP_FILES, WORKER_ROOT);
+  renderServerFiles(tree, manifest, SHARED_APP_FILES, WORKER_ROOT, {
+    service: 'worker',
+  });
   renderServerFiles(tree, manifest, path.join(__dirname, 'files'), WORKER_ROOT);
   generateJobProcessors(tree, manifest, WORKER_ROOT);
 
@@ -46,7 +48,6 @@ export async function workerGenerator(
         '@nestjs/core',
         '@nestjs/platform-express',
         '@nestjs/terminus',
-        '@sentry/nestjs',
         'bullmq',
         'helmet',
         'nestjs-pino',
