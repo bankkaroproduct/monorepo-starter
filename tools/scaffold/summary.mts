@@ -121,6 +121,12 @@ export function describeManifest(manifest: Manifest): SummaryItem[] {
       why: `Generated code the ${list(clients)} ${clients.length === 1 ? 'uses' : 'use'} to talk to the backend, so the two sides cannot drift apart.`,
     });
   }
+  if (clients.length > 0) {
+    items.push({
+      what: 'User-event tracking (packages/analytics)',
+      why: `Lets the ${list(clients)} record what people do, for funnels and campaign reports. ${manifest.database === 'postgres' ? 'Adds the table those events are stored in, and the SQL for the restricted database user the company journey service writes them with.' : 'Nothing is recorded until the product team lists the events.'}`,
+    });
+  }
   if (hasWeb) {
     items.push({
       what: 'Web design system (packages/design-system/web)',

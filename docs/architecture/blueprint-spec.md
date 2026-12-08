@@ -240,6 +240,20 @@ Application logs and code errors go to OpenObserve, which is self-hosted and own
 
 Not generated: Sentry, OpenTelemetry, metrics, tracing, RUM sessions and replay, dashboards, feature flags. Native mobile crashes are not reported until a mature OpenObserve React Native SDK is adopted (`@openobserve/mobile-react-native` is 0.1.x).
 
+### Product instrumentation (user events)
+
+Separate from the errors and logs above: what people do in the client apps, for funnels. Generated with any web or mobile app.
+
+| Concern       | Standard                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Path          | Client app → the company's journey-track service → the `user_events` table. This project's API is not in the path                                                                                                                                                                                                                                                                                                                                      |
+| Client        | `packages/analytics` (`<scope>/analytics`): `createTracker`, `track`, `identify`. No dependencies; the same code in Vite, Next.js and React Native. Sessions of 30 minutes of inactivity, anonymous id per device, UTM of the visit's first link kept on every event of the session, batching with retries, no-op until the endpoint is set                                                                                                            |
+| Table         | `user_events` in PostgreSQL (migration and entity in `libs/platform/database`): `event_id` (unique), `event_name`, `flow_id`, `occurred_at`, `created_at`, `session_id`, `anonymous_id`, `user_id`, `source`, `platform`, `device_type`, `app_version`, `page`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `is_new_user`, `properties` (jsonb). Product-specific fields go in `properties`, not in new columns |
+| Access        | The journey service writes with an INSERT-only database user (`libs/platform/database/sql/journey-writer.sql`): no SELECT on the table, no access to any other table                                                                                                                                                                                                                                                                                   |
+| Naming        | `<flow>_<object>_<action>`, lowercase, enforced by one pattern in the tracker. The product team's catalog and convention (in `docs/instrumentation.md`) decide what is tracked; nothing is fired by default                                                                                                                                                                                                                                            |
+| Privacy       | No personal data or credentials in properties; the tracker refuses keys and values that look like them                                                                                                                                                                                                                                                                                                                                                 |
+| Not generated | SQLite or no database: the table (a separate writer needs a network database); the event catalog; retention                                                                                                                                                                                                                                                                                                                                            |
+
 ## 11. Local development and deployment
 
 ### Local
@@ -258,19 +272,20 @@ Frontend hosting is not generated. The options are the same server, AWS Amplify 
 
 ## 12. Decisions on record
 
-| Topic           | Decision                                                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Versions        | Latest stable of everything at scaffold time                                                                                           |
-| Orval           | React Query hooks everywhere; Savvr and Travel move to them as well                                                                    |
-| Tailwind        | Latest version, CSS-first                                                                                                              |
-| Migrations      | TypeORM only                                                                                                                           |
-| Worker          | Three options: none, in-process, separate app                                                                                          |
-| Admin           | Separate app; the Perks single-app arrangement is not a pattern                                                                        |
-| Authentication  | Not templated; differs per project                                                                                                     |
-| Docker          | Local data stores only                                                                                                                 |
-| Observability   | Pino → OpenObserve for logs and errors, one Teams channel per project for alerts; CloudWatch and Zabbix run by the infrastructure team |
-| Package linking | Source export condition (blueprint call: three of four repos use it, and it needs no build step between packages)                      |
-| Tests           | Vitest; Jest only for React Native (blueprint call: Jest failed under ESM NestJS in Atelier and Perks)                                 |
+| Topic           | Decision                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Versions        | Latest stable of everything at scaffold time                                                                                                               |
+| Orval           | React Query hooks everywhere; Savvr and Travel move to them as well                                                                                        |
+| Tailwind        | Latest version, CSS-first                                                                                                                                  |
+| Migrations      | TypeORM only                                                                                                                                               |
+| Worker          | Three options: none, in-process, separate app                                                                                                              |
+| Admin           | Separate app; the Perks single-app arrangement is not a pattern                                                                                            |
+| Authentication  | Not templated; differs per project                                                                                                                         |
+| Docker          | Local data stores only                                                                                                                                     |
+| Product events  | Tracker in `packages/analytics` → journey-track service → `user_events` (PostgreSQL), INSERT-only writer role; events and names come from the product team |
+| Observability   | Pino → OpenObserve for logs and errors, one Teams channel per project for alerts; CloudWatch and Zabbix run by the infrastructure team                     |
+| Package linking | Source export condition (blueprint call: three of four repos use it, and it needs no build step between packages)                                          |
+| Tests           | Vitest; Jest only for React Native (blueprint call: Jest failed under ESM NestJS in Atelier and Perks)                                                     |
 
 ## 13. Not carried over from the existing repos
 

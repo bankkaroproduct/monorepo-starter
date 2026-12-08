@@ -10,7 +10,8 @@ The public, search-indexed site: Next.js with the App Router.
 | UI       | Components and icons come from `<%= designSystem %>` only                                             |
 <% if (hasApi) { %>| API      | TanStack Query through the hooks generated in `<%= apiClient %>` (`src/app/providers.tsx`)             |
 <% } %>| Errors   | OpenObserve browser logs, when `NEXT_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` is set (`src/instrumentation-client.ts`); see `docs/observability.md` |
-| Tests    | Vitest, jsdom, Testing Library (`specs/`)                                                             |
+<% if (hasAnalytics) { %>| User events | `track(...)` from `src/lib/analytics.ts`, in the browser, sent to the journey-track service when `NEXT_PUBLIC_ANALYTICS_ENDPOINT` is set; see `docs/instrumentation.md` |
+<% } %>| Tests    | Vitest, jsdom, Testing Library (`specs/`)                                                             |
 
 ## Run
 

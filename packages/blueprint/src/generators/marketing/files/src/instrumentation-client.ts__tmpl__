@@ -1,5 +1,7 @@
 import { openobserveLogs } from '@openobserve/browser-logs';
-
+<% if (hasAnalytics) { %>// Starts user-event tracking (src/lib/analytics.ts).
+import './lib/analytics';
+<% } %>
 // Next.js runs this file in the browser before the app starts. Browser errors go
 // to OpenObserve (the `_rumlog` stream, `service` 'marketing') only when a client
 // token is set; without one nothing is initialised.

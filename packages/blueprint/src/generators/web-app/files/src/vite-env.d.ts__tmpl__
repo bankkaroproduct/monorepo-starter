@@ -9,7 +9,11 @@ interface ImportMetaEnv {
   readonly VITE_OPENOBSERVE_ORG?: string;
   /** The organization's RUM client token. Empty turns error reporting off. */
   readonly VITE_OPENOBSERVE_CLIENT_TOKEN?: string;
-}
+<% if (hasAnalytics) { %>  /** The journey-track service's ingest URL. Empty turns user-event tracking off. */
+  readonly VITE_ANALYTICS_ENDPOINT?: string;
+  /** Sent with every event as `app_version`. */
+  readonly VITE_APP_VERSION?: string;
+<% } %>}
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;

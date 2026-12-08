@@ -15,7 +15,8 @@ Scaffolded from the company blueprint. `blueprint.json` records what this projec
 - Respect the module boundaries in `eslint.boundaries.mjs`.
 - Delete dead code instead of deprecating it.
 - Never read or print the contents of `.env` files.
-- Errors and alerts: `docs/observability.md`. Production errors go to OpenObserve and alert the project's Teams channel.
+<% if (hasWeb || hasMobile) { %>- User events (funnels) are fired only from the product team's catalog in `docs/instrumentation.md`: use `track(...)` from the app's analytics module, never put personal data in an event, and never rename a shipped event.
+<% } %>- Errors and alerts: `docs/observability.md`. Production errors go to OpenObserve and alert the project's Teams channel.
 <% if (apps.api) { %>
 ## API
 

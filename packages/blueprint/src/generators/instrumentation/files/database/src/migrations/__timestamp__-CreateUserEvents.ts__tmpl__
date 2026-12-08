@@ -1,0 +1,30 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class CreateUserEvents<%= timestamp %> implements MigrationInterface {
+  name = 'CreateUserEvents<%= timestamp %>';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `CREATE TABLE "user_events" ("id" bigint GENERATED ALWAYS AS IDENTITY NOT NULL, "event_id" uuid NOT NULL, "event_name" character varying(100) NOT NULL, "flow_id" character varying(100), "occurred_at" TIMESTAMP WITH TIME ZONE NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "session_id" character varying(100) NOT NULL, "anonymous_id" character varying(100) NOT NULL, "user_id" character varying(100), "source" character varying(50) NOT NULL, "platform" character varying(20) NOT NULL, "device_type" character varying(20), "app_version" character varying(50), "page" character varying(500), "referrer" character varying(500), "utm_source" character varying(200), "utm_medium" character varying(200), "utm_campaign" character varying(200), "utm_term" character varying(200), "utm_content" character varying(200), "is_new_user" boolean NOT NULL DEFAULT false, "properties" jsonb NOT NULL DEFAULT '{}', CONSTRAINT "UQ_user_events_event_id" UNIQUE ("event_id"), CONSTRAINT "PK_user_events_id" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_user_events_name_time" ON "user_events" ("event_name", "occurred_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_user_events_session_time" ON "user_events" ("session_id", "occurred_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_user_events_anonymous_time" ON "user_events" ("anonymous_id", "occurred_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_user_events_user_time" ON "user_events" ("user_id", "occurred_at") WHERE "user_id" IS NOT NULL`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_user_events_campaign_time" ON "user_events" ("utm_campaign", "occurred_at")`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE "user_events"`);
+  }
+}

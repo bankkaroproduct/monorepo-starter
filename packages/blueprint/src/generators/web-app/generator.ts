@@ -11,6 +11,7 @@ import { applicationGenerator } from '@nx/react';
 import * as path from 'path';
 import { hasApiClient, readManifest } from '../../utils/manifest-file';
 import {
+  ANALYTICS_ROOT,
   API_CLIENT_ROOT,
   DESIGN_SYSTEM_ROOT,
   addProjectReferences,
@@ -52,6 +53,9 @@ export async function webAppGenerator(
   const condition = sourceCondition(manifest);
   const designSystem = `${manifest.scope}/design-system`;
   const apiClient = `${manifest.scope}/api-client`;
+  // Present when the instrumentation generator ran first (the preset does); the app then wires its tracker.
+  const hasAnalytics = tree.exists(`${ANALYTICS_ROOT}/package.json`);
+  const analytics = `${manifest.scope}/analytics`;
   const ports = WEB_APP_PORTS[name];
   const tasks: GeneratorCallback[] = [];
 
@@ -98,9 +102,12 @@ export async function webAppGenerator(
     hasApi,
     designSystem,
     apiClient,
+    hasAnalytics,
+    analytics,
     ports,
     tmpl: '',
   });
+  if (!hasAnalytics) tree.delete(`${appRoot}/src/analytics.ts`);
   updateJson(tree, `${appRoot}/tsconfig.app.json`, (json) => {
     json.compilerOptions.lib = ['es2022', 'dom', 'dom.iterable'];
     return json;
@@ -128,9 +135,12 @@ export async function webAppGenerator(
   ]);
 
   const workspacePackages = hasApi ? [designSystem, apiClient] : [designSystem];
+  if (hasAnalytics) workspacePackages.push(analytics);
   addWorkspaceDependencies(tree, `${appRoot}/package.json`, workspacePackages);
   const references = [`../../${DESIGN_SYSTEM_ROOT}/tsconfig.lib.json`];
   if (hasApi) references.push(`../../${API_CLIENT_ROOT}/tsconfig.lib.json`);
+  if (hasAnalytics)
+    references.push(`../../${ANALYTICS_ROOT}/tsconfig.lib.json`);
   addProjectReferences(tree, `${appRoot}/tsconfig.app.json`, references);
 
   pinDeclaredDependencies(tree, 'package.json');

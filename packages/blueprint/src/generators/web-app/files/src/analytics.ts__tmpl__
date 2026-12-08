@@ -1,0 +1,36 @@
+import {
+  createTracker,
+  flushOnPageHide,
+  webContext,
+  webDeviceType,
+  webStorage,
+} from '<%= analytics %>';
+
+/**
+ * User-event tracking (docs/instrumentation.md): what people do in this app, for the product funnels. Events are sent
+ * to the journey-track service at VITE_ANALYTICS_ENDPOINT. Nothing is sent while it is empty, which is right for local
+ * development; in development each event is printed to the console instead.
+ *
+ * Fire the events in the product's catalog from the screen where the action happens:
+ *
+ *   track('cards_apply_clicked', { card_id: 'c1' }, { flowId: 'cards' });
+ *
+ * After sign-in call `identify(userId)`, and `identify(null)` on sign-out, so later events carry the user.
+ */
+const tracker = createTracker({
+  endpoint: import.meta.env.VITE_ANALYTICS_ENDPOINT,
+  source: '<%= appName %>',
+  platform: 'web',
+  deviceType: webDeviceType(),
+  appVersion: import.meta.env.VITE_APP_VERSION,
+  storage: webStorage(),
+  context: webContext,
+  onEvent: import.meta.env.DEV
+    ? (event) => console.debug('[analytics]', event.event_name, event)
+    : undefined,
+  onError: import.meta.env.DEV ? (error) => console.warn(error.message) : undefined,
+});
+flushOnPageHide(tracker);
+
+export const track = tracker.track;
+export const identify = tracker.identify;

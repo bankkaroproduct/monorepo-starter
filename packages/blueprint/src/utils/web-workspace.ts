@@ -5,6 +5,7 @@ import { webVersions } from '../versions/web';
 /** Helpers shared by the web generators (api-client, design-system-web, web-app, marketing). */
 
 export const API_CLIENT_ROOT = 'packages/api-client';
+export const ANALYTICS_ROOT = 'packages/analytics';
 export const DESIGN_SYSTEM_ROOT = 'packages/design-system/web';
 
 /**

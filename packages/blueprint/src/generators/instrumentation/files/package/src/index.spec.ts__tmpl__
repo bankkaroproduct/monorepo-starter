@@ -1,0 +1,293 @@
+import {
+  cleanProperties,
+  createTracker,
+  EVENT_NAME_PATTERN,
+  parseUtm,
+  type AnalyticsEvent,
+  type PageContext,
+  type TrackerOptions,
+  type TrackerStorage,
+} from './index.js';
+
+function memoryStorage(): TrackerStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    get: (key) => data.get(key) ?? null,
+    set: (key, value) => void data.set(key, value),
+    remove: (key) => void data.delete(key),
+  };
+}
+
+function setup(overrides: Partial<TrackerOptions> = {}) {
+  const storage = overrides.storage ?? memoryStorage();
+  let clock = Date.parse('2026-12-08T10:00:00Z');
+  let ids = 0;
+  const sent: AnalyticsEvent[][] = [];
+  const errors: string[] = [];
+  let context: PageContext = { page: '/home', search: '', referrer: '' };
+  const tracker = createTracker({
+    endpoint: 'https://journey.test/ingest',
+    source: 'platform',
+    platform: 'web',
+    deviceType: 'Desktop',
+    storage,
+    context: () => context,
+    transport: async (events) => {
+      sent.push(events);
+      return true;
+    },
+    onError: (error) => errors.push(error.message),
+    now: () => clock,
+    uuid: () => `id${++ids}`,
+    batchSize: 2,
+    ...overrides,
+  });
+  return {
+    tracker,
+    sent,
+    errors,
+    storage,
+    advance: (ms: number) => (clock += ms),
+    visit: (next: PageContext) => (context = next),
+  };
+}
+
+describe('event names', () => {
+  it('are lowercase words joined by underscores, two to five of them', () => {
+    for (const ok of ['home_page_view', 'checkout_payment_selected', 'a1_b2']) {
+      expect(EVENT_NAME_PATTERN.test(ok)).toBe(true);
+    }
+    for (const bad of ['pageview', 'Home_Page_View', 'home-page-view', 'home__view', '_home_view', 'a_b_c_d_e_f']) {
+      expect(EVENT_NAME_PATTERN.test(bad)).toBe(false);
+    }
+  });
+});
+
+describe('createTracker', () => {
+  it('sends events with every mandatory column', async () => {
+    const t = setup();
+    t.visit({ page: '/cards', search: '?utm_source=Google&utm_medium=cpc&utm_campaign=Winter_Sale', referrer: 'https://google.test/' });
+    t.tracker.identify('user-42');
+    expect(t.tracker.track('cards_page_view', { count: 3 }, { flowId: 'cards' })).toBe(true);
+    await t.tracker.flush();
+
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]?.[0]).toEqual({
+      event_id: 'id3',
+      event_name: 'cards_page_view',
+      flow_id: 'cards',
+      occurred_at: '2026-12-08T10:00:00.000Z',
+      session_id: 's_id2',
+      anonymous_id: 'a_id1',
+      user_id: 'user-42',
+      source: 'platform',
+      platform: 'web',
+      device_type: 'Desktop',
+      app_version: null,
+      page: '/cards',
+      referrer: 'https://google.test/',
+      utm_source: 'google',
+      utm_medium: 'cpc',
+      utm_campaign: 'winter_sale',
+      utm_term: null,
+      utm_content: null,
+      is_new_user: true,
+      properties: { count: 3 },
+    });
+  });
+
+  it('keeps one session while the person is active and ends it after the timeout', async () => {
+    const t = setup();
+    t.tracker.track('home_page_view');
+    t.advance(10 * 60_000);
+    t.tracker.track('home_cta_clicked');
+    t.advance(31 * 60_000);
+    t.tracker.track('home_page_view');
+    await t.tracker.flush();
+    const [first, second, third] = t.sent.flat();
+    expect(second?.session_id).toBe(first?.session_id);
+    expect(third?.session_id).not.toBe(first?.session_id);
+    expect(third?.anonymous_id).toBe(first?.anonymous_id);
+    expect(first?.is_new_user).toBe(true);
+    expect(third?.is_new_user).toBe(false);
+  });
+
+  it('keeps the campaign the visit started with on later pages, and starts a new session for a different campaign link', async () => {
+    const t = setup();
+    t.visit({ page: '/', search: '?utm_campaign=a', referrer: '' });
+    t.tracker.track('home_page_view');
+    t.visit({ page: '/cards', search: '', referrer: '' });
+    t.tracker.track('cards_page_view');
+    t.visit({ page: '/', search: '?utm_campaign=b', referrer: '' });
+    t.tracker.track('home_page_view');
+    await t.tracker.flush();
+    const [home, cards, other] = t.sent.flat();
+    expect(cards?.utm_campaign).toBe('a');
+    expect(cards?.session_id).toBe(home?.session_id);
+    expect(other?.utm_campaign).toBe('b');
+    expect(other?.session_id).not.toBe(home?.session_id);
+  });
+
+  it('remembers the device and the signed-in user across a reload, and forgets the user on sign-out', async () => {
+    const storage = memoryStorage();
+    const first = setup({ storage });
+    first.tracker.identify('user-1');
+    first.tracker.track('home_page_view');
+    const second = setup({ storage });
+    second.tracker.track('home_page_view');
+    second.tracker.identify(null);
+    second.tracker.track('home_page_view');
+    await first.tracker.flush();
+    await second.tracker.flush();
+    const [a] = first.sent.flat();
+    const [b, c] = second.sent.flat();
+    expect(b?.anonymous_id).toBe(a?.anonymous_id);
+    expect(b?.user_id).toBe('user-1');
+    expect(c?.user_id).toBeNull();
+  });
+
+  it('adds the default properties to every event, and lets an event override them', async () => {
+    const t = setup({ defaultProperties: { tenant: 'cashkaro', stage: 'default' } });
+    t.tracker.track('a_one', { stage: 'own' });
+    t.tracker.track('a_two');
+    await t.tracker.flush();
+    expect(t.sent.flat().map((event) => event.properties)).toEqual([
+      { tenant: 'cashkaro', stage: 'own' },
+      { tenant: 'cashkaro', stage: 'default' },
+    ]);
+  });
+
+  it('refuses a bad event name and reports it', () => {
+    const t = setup();
+    expect(t.tracker.track('PageView')).toBe(false);
+    expect(t.errors[0]).toContain('PageView');
+  });
+
+  it('refuses personal data in properties, by key and by value', () => {
+    const t = setup();
+    expect(t.tracker.track('login_otp_sent', { phone: '9876543210' })).toBe(false);
+    expect(t.tracker.track('login_otp_sent', { note: 'call 9876543210' })).toBe(false);
+    expect(t.tracker.track('login_form_submitted', { contact: 'a@b.co' })).toBe(false);
+    expect(t.errors).toHaveLength(3);
+    expect(t.tracker.track('login_otp_sent', { resend_count: 1 })).toBe(true);
+  });
+
+  it('sends a full batch at once and the rest on flush, in order', async () => {
+    const t = setup();
+    for (const name of ['a_one', 'a_two', 'a_three']) t.tracker.track(name);
+    await t.tracker.flush();
+    expect(t.sent.map((batch) => batch.map((event) => event.event_name))).toEqual([['a_one', 'a_two'], ['a_three']]);
+  });
+
+  it('retries a failed batch, then drops it after the attempts are used and says so', async () => {
+    let calls = 0;
+    const t = setup({
+      transport: async () => {
+        calls += 1;
+        return false;
+      },
+      batchSize: 5,
+      maxAttempts: 2,
+    });
+    t.tracker.track('a_one');
+    await t.tracker.flush();
+    await t.tracker.flush();
+    await t.tracker.flush();
+    expect(calls).toBe(2);
+    expect(t.errors.join()).toContain('dropped 1 events after 2 attempts');
+  });
+
+  it('keeps only the newest events while the service is down', async () => {
+    const seen: string[][] = [];
+    const t2 = setup({
+      maxQueue: 2,
+      batchSize: 100,
+      transport: async (events) => {
+        seen.push(events.map((event) => event.event_name));
+        return true;
+      },
+    });
+    for (const name of ['a_one', 'a_two', 'a_three']) t2.tracker.track(name);
+    await t2.tracker.flush();
+    expect(seen).toEqual([['a_two', 'a_three']]);
+  });
+
+  it('never sends without an endpoint or transport, but still shows each event to onEvent', async () => {
+    const seen: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+    const tracker = createTracker({
+      source: 'platform',
+      platform: 'web',
+      storage: memoryStorage(),
+      onEvent: (event) => seen.push(event.event_name),
+    });
+    expect(tracker.track('home_page_view')).toBe(true);
+    await tracker.flush();
+    expect(seen).toEqual(['home_page_view']);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('posts { events } as JSON to the endpoint by default', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 202 }));
+    const tracker = createTracker({
+      endpoint: 'https://journey.test/ingest',
+      source: 'platform',
+      platform: 'web',
+      storage: memoryStorage(),
+      batchSize: 1,
+    });
+    tracker.track('home_page_view');
+    await tracker.flush();
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://journey.test/ingest');
+    expect(init.method).toBe('POST');
+    expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['events']);
+    fetchSpy.mockRestore();
+  });
+
+  it('keeps working when storage throws', async () => {
+    const broken: TrackerStorage = {
+      get: () => {
+        throw new Error('blocked');
+      },
+      set: () => {
+        throw new Error('blocked');
+      },
+      remove: () => {
+        throw new Error('blocked');
+      },
+    };
+    const t = setup({ storage: broken });
+    expect(t.tracker.track('home_page_view')).toBe(true);
+    t.tracker.track('home_cta_clicked');
+    await t.tracker.flush();
+    const [a, b] = t.sent.flat();
+    expect(b?.session_id).toBe(a?.session_id);
+  });
+});
+
+describe('parseUtm', () => {
+  it('reads the five utm parameters, trimmed and lowercased', () => {
+    expect(parseUtm('?utm_source= Facebook &utm_term=Cards&other=1')).toEqual({
+      utm_source: 'facebook',
+      utm_medium: null,
+      utm_campaign: null,
+      utm_term: 'cards',
+      utm_content: null,
+    });
+    expect(parseUtm(undefined).utm_source).toBeNull();
+  });
+});
+
+describe('cleanProperties', () => {
+  it('cuts long text, keeps lists, and refuses nested objects and bad keys', () => {
+    const long = 'x'.repeat(500);
+    const ok = cleanProperties({ note: long, ids: [1, 2, 3], flag: true, none: null });
+    expect(ok).toMatchObject({ ok: true });
+    expect(ok.ok && (ok.value['note'] as string).length).toBe(200);
+    expect(cleanProperties({ nested: { a: 1 } }).ok).toBe(false);
+    expect(cleanProperties({ BadKey: 1 }).ok).toBe(false);
+  });
+});

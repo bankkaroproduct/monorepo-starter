@@ -10,7 +10,8 @@ A React single-page app built with Vite.
 | Styling      | Tailwind, configured in CSS. `src/styles.css` imports the design system's stylesheet         |
 | UI           | Components and icons come from `<%= designSystem %>` only                                    |
 | Errors       | OpenObserve browser logs, when `VITE_OPENOBSERVE_CLIENT_TOKEN` is set (`src/instrument.ts`); see `docs/observability.md` |
-| Tests        | Vitest, jsdom, Testing Library                                                              |
+<% if (hasAnalytics) { %>| User events  | `track(...)` from `src/analytics.ts`, sent to the journey-track service when `VITE_ANALYTICS_ENDPOINT` is set; see `docs/instrumentation.md` |
+<% } %>| Tests        | Vitest, jsdom, Testing Library                                                              |
 
 Authentication is not part of the scaffold.
 

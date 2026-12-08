@@ -12,23 +12,24 @@ Every generator other than `preset` starts with `readManifest(tree)` from `src/u
 
 ## Generators and what they own
 
-| Generator              | Creates                                                                                                                              | Runs when                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `preset`               | `blueprint.json`, baseline files (including `docs/observability.md`), then orchestrates                                              | always                               |
-| `schemas`              | `packages/schemas` → `@<scope>/schemas`                                                                                              | API selected                         |
-| `api`                  | `apps/api`, `libs/platform/config` → `@<scope>/platform-config`, `tools/scripts/export-openapi.ts`                                   | API selected                         |
-| `database`             | `libs/platform/database` → `@<scope>/platform-database`                                                                              | `database` is `postgres` or `sqlite` |
-| `redis`                | `libs/platform/redis` → `@<scope>/platform-redis`                                                                                    | `redis` is true                      |
-| `queue`                | `libs/platform/queue` → `@<scope>/platform-queue`; processors in `apps/api` when `jobs` is `in-process`                              | `jobs` is not `none`                 |
-| `worker`               | `apps/worker`                                                                                                                        | `jobs` is `worker`                   |
-| `storage`              | `libs/platform/storage` → `@<scope>/platform-storage`                                                                                | `storage` is true                    |
-| `deploy`               | `appspec.yml`, `deploy/` scripts (CodeDeploy + pm2)                                                                                  | API selected                         |
-| `api-client`           | `packages/api-client` → `@<scope>/api-client`, root `orval.config.ts`, committed `openapi.json`                                      | API plus any web or mobile app       |
-| `design-system-web`    | `packages/design-system/web` → `@<scope>/design-system`                                                                              | any web app                          |
-| `web-app`              | `apps/platform` or `apps/admin` (option `name`)                                                                                      | `platform` / `admin`                 |
-| `marketing`            | `apps/marketing` (Next.js)                                                                                                           | `marketing`                          |
-| `design-system-native` | `packages/design-system/tokens` → `@<scope>/design-system-tokens`, `packages/design-system/native` → `@<scope>/design-system-native` | mobile selected                      |
-| `mobile`               | `apps/mobile`                                                                                                                        | mobile selected                      |
+| Generator              | Creates                                                                                                                                                                        | Runs when                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `preset`               | `blueprint.json`, baseline files (including `docs/observability.md`), then orchestrates                                                                                        | always                               |
+| `schemas`              | `packages/schemas` → `@<scope>/schemas`                                                                                                                                        | API selected                         |
+| `api`                  | `apps/api`, `libs/platform/config` → `@<scope>/platform-config`, `tools/scripts/export-openapi.ts`                                                                             | API selected                         |
+| `database`             | `libs/platform/database` → `@<scope>/platform-database`                                                                                                                        | `database` is `postgres` or `sqlite` |
+| `redis`                | `libs/platform/redis` → `@<scope>/platform-redis`                                                                                                                              | `redis` is true                      |
+| `queue`                | `libs/platform/queue` → `@<scope>/platform-queue`; processors in `apps/api` when `jobs` is `in-process`                                                                        | `jobs` is not `none`                 |
+| `worker`               | `apps/worker`                                                                                                                                                                  | `jobs` is `worker`                   |
+| `storage`              | `libs/platform/storage` → `@<scope>/platform-storage`                                                                                                                          | `storage` is true                    |
+| `deploy`               | `appspec.yml`, `deploy/` scripts (CodeDeploy + pm2)                                                                                                                            | API selected                         |
+| `instrumentation`      | `packages/analytics` → `@<scope>/analytics`; with PostgreSQL also the `CreateUserEvents` migration, `UserEventEntity` and `sql/journey-writer.sql` in `libs/platform/database` | any web or mobile app (before them)  |
+| `api-client`           | `packages/api-client` → `@<scope>/api-client`, root `orval.config.ts`, committed `openapi.json`                                                                                | API plus any web or mobile app       |
+| `design-system-web`    | `packages/design-system/web` → `@<scope>/design-system`                                                                                                                        | any web app                          |
+| `web-app`              | `apps/platform` or `apps/admin` (option `name`)                                                                                                                                | `platform` / `admin`                 |
+| `marketing`            | `apps/marketing` (Next.js)                                                                                                                                                     | `marketing`                          |
+| `design-system-native` | `packages/design-system/tokens` → `@<scope>/design-system-tokens`, `packages/design-system/native` → `@<scope>/design-system-native`                                           | mobile selected                      |
+| `mobile`               | `apps/mobile`                                                                                                                                                                  | mobile selected                      |
 
 `apps/api` wires the platform libraries itself, from the manifest: `app.module.ts` and the env schema in `platform-config` are rendered with the database, Redis, queue and storage parts already included or left out. The library generators create the libraries; they do not edit the API.
 
