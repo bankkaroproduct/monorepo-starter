@@ -176,7 +176,9 @@ function normalizeOptions(
     packagePath: bundleId.split('.').join('/'),
     apiExampleHook,
     easProjectId: EAS_PROJECT_ID_PLACEHOLDER,
-    hasAnalytics: tree.exists(joinPathFragments(ANALYTICS_ROOT, 'package.json')),
+    hasAnalytics: tree.exists(
+      joinPathFragments(ANALYTICS_ROOT, 'package.json'),
+    ),
   };
 }
 

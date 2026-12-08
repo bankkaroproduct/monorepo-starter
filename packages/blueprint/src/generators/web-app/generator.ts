@@ -139,7 +139,8 @@ export async function webAppGenerator(
   addWorkspaceDependencies(tree, `${appRoot}/package.json`, workspacePackages);
   const references = [`../../${DESIGN_SYSTEM_ROOT}/tsconfig.lib.json`];
   if (hasApi) references.push(`../../${API_CLIENT_ROOT}/tsconfig.lib.json`);
-  if (hasAnalytics) references.push(`../../${ANALYTICS_ROOT}/tsconfig.lib.json`);
+  if (hasAnalytics)
+    references.push(`../../${ANALYTICS_ROOT}/tsconfig.lib.json`);
   addProjectReferences(tree, `${appRoot}/tsconfig.app.json`, references);
 
   pinDeclaredDependencies(tree, 'package.json');
