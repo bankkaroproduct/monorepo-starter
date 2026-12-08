@@ -9,7 +9,7 @@ A React single-page app built with Vite.
 | Client state | React state and context                                                                     |
 | Styling      | Tailwind, configured in CSS. `src/styles.css` imports the design system's stylesheet         |
 | UI           | Components and icons come from `<%= designSystem %>` only                                    |
-| Errors       | Sentry, when `VITE_SENTRY_DSN` is set (`src/instrument.ts`)                                  |
+| Errors       | OpenObserve browser logs, when `VITE_OPENOBSERVE_CLIENT_TOKEN` is set (`src/instrument.ts`); see `docs/observability.md` |
 | Tests        | Vitest, jsdom, Testing Library                                                              |
 
 Authentication is not part of the scaffold.

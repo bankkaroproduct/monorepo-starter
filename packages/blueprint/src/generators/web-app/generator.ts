@@ -141,7 +141,7 @@ export async function webAppGenerator(
       'react',
       'react-dom',
       'react-router',
-      '@sentry/react',
+      '@openobserve/browser-logs',
       'tailwindcss',
       '@tanstack/react-query',
     ],

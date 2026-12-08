@@ -14,7 +14,7 @@ Every generator other than `preset` starts with `readManifest(tree)` from `src/u
 
 | Generator              | Creates                                                                                                                              | Runs when                            |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `preset`               | `blueprint.json`, baseline files, then orchestrates                                                                                  | always                               |
+| `preset`               | `blueprint.json`, baseline files (including `docs/observability.md`), then orchestrates                                              | always                               |
 | `schemas`              | `packages/schemas` → `@<scope>/schemas`                                                                                              | API selected                         |
 | `api`                  | `apps/api`, `libs/platform/config` → `@<scope>/platform-config`, `tools/scripts/export-openapi.ts`                                   | API selected                         |
 | `database`             | `libs/platform/database` → `@<scope>/platform-database`                                                                              | `database` is `postgres` or `sqlite` |
@@ -54,6 +54,7 @@ Every generator other than `preset` starts with `readManifest(tree)` from `src/u
 - **Root files:** change `nx.json`, root `package.json`, `tsconfig.base.json` and `pnpm-workspace.yaml` only through `updateJson` or equivalent additive edits that are safe to run twice.
 - **Tests:** generated projects use Vitest. Jest is allowed only in `apps/mobile`.
 - **No authentication code**, no Dockerfiles for applications, no OpenTelemetry, no feature flags.
+- **Observability:** errors are reported to OpenObserve, never Sentry. Server code logs through the Nest `Logger` following `docs/observability.md` of the generated project (fixed message, values as fields, errors under `err`). A client app reports to `_rumlog` with its own `service` and stays silent until its OpenObserve variables are set.
 - **Nothing project-specific:** no company, partner or product names in templates.
 
 ## Verification

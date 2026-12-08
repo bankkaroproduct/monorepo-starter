@@ -28,7 +28,7 @@ describe('marketing generator', () => {
       expect(pkg.nx.targets.dev.options.args).toEqual(['--port', '4202']);
       expect(pkg.dependencies).toEqual({
         '@example-site/design-system': 'workspace:*',
-        '@sentry/nextjs': webVersions['@sentry/nextjs'],
+        '@openobserve/browser-logs': webVersions['@openobserve/browser-logs'],
         next: webVersions.next,
         react: webVersions.react,
         'react-dom': webVersions['react-dom'],
@@ -91,13 +91,16 @@ describe('marketing generator', () => {
       ]);
     });
 
-    it('initialises Sentry in the browser only when a DSN is set', () => {
+    it('initialises OpenObserve in the browser only when a client token is set', () => {
       const client = tree.read(
         `${ROOT}/src/instrumentation-client.ts`,
         'utf-8',
       );
-      expect(client).toContain('process.env.NEXT_PUBLIC_SENTRY_DSN');
-      expect(client).toContain('if (dsn) {');
+      expect(client).toContain(
+        'process.env.NEXT_PUBLIC_OPENOBSERVE_CLIENT_TOKEN',
+      );
+      expect(client).toContain('if (clientToken && site) {');
+      expect(client).toContain("service: 'marketing'");
     });
   });
 

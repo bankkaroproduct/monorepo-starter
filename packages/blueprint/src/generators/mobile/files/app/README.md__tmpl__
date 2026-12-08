@@ -13,7 +13,7 @@ other `expo-*` package is a deliberate addition.
 | Storage      | MMKV for general data (`src/lib/storage.ts`), Keychain/Keystore for credentials (`src/lib/secure-storage.ts`) |
 | Styling      | NativeWind 4 on Tailwind 3; the theme comes from `<%= scope %>/design-system-native` |
 | Animation    | Reanimated 4, Gesture Handler                                        |
-| Errors       | `@sentry/react-native`, off while `EXPO_PUBLIC_SENTRY_DSN` is empty  |
+| Errors       | JavaScript errors to OpenObserve (`src/lib/error-reporting.ts`), off while `EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` is empty |
 | Updates      | EAS Update, runtime version policy `fingerprint`                     |
 | Tests        | Jest with the React Native preset and Testing Library                |
 
@@ -80,10 +80,11 @@ done the placeholders below are in the repo and over-the-air updates do not work
    `google-services.json`<% if (ios) { %> and `GoogleService-Info.plist`<% } %> stay on developer
    machines and in EAS file secrets. They are git-ignored here and must not be
    committed.
-6. **Sentry.** Set `EXPO_PUBLIC_SENTRY_DSN` to turn reporting on. Uploading
-   source maps additionally needs `SENTRY_AUTH_TOKEN` at build time and the
-   `@sentry/cli` install script approved (`pnpm approve-builds`); neither is set
-   up here.
+6. **OpenObserve.** Set `EXPO_PUBLIC_OPENOBSERVE_SITE` and
+   `EXPO_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` (the organization's RUM client token)
+   per profile in the `env` of `eas.json` to turn error reporting on. Only uncaught
+   JavaScript errors are reported; native crashes are not, and stacks are not
+   symbolicated with source maps. See `docs/observability.md`.
 
 ## Builds and updates
 

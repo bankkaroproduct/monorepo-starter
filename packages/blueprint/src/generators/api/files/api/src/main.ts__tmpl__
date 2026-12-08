@@ -1,5 +1,5 @@
-import './instrument';
 import 'reflect-metadata';
+import { Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { Env } from '<%= scope %>/platform-config';
 import { AppModule } from './app/app.module';
+import { logProcessErrors } from './app/logging';
 import { configureRouting, corsOptions } from './bootstrap';
 import { setupSwagger } from './openapi';
 
@@ -29,6 +30,7 @@ async function bootstrap() {
     bufferLogs: true,
   });
   app.useLogger(app.get(Logger));
+  logProcessErrors(app);
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   const port = config.get('PORT', { infer: true });
@@ -49,11 +51,11 @@ async function bootstrap() {
 
   await app.listen(port);
   await emitNxReadySignal(app.getHttpServer());
-  app
-    .get(Logger)
-    .log(
-      `API listening on :${port} (/v1${swagger ? ', docs at /docs' : ''})`,
-    );
+  // A Nest Logger with a context: the object becomes fields, the string the message.
+  new NestLogger('Bootstrap').log(
+    { port, docs: swagger ? '/docs' : undefined },
+    'API listening',
+  );
 }
 
 bootstrap().catch((error: unknown) => {

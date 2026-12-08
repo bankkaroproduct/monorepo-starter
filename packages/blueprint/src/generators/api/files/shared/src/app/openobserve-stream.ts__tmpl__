@@ -1,0 +1,117 @@
+import { Writable } from 'node:stream';
+
+export interface OpenObserveOptions {
+  /** Base URL of the OpenObserve server, for example `https://openobserve.example.com`. */
+  url: string;
+  organization: string;
+  stream: string;
+  /** Name of the ingestion token (or a user that may only ingest). */
+  user: string;
+  /** The ingestion token. */
+  token: string;
+  /** Lines sent per request. */
+  batchSize?: number;
+  /** Longest a line waits before it is sent. */
+  flushIntervalMs?: number;
+  /** Lines kept while OpenObserve is unreachable; the oldest are dropped first. */
+  maxBuffered?: number;
+  /** Replaced in tests. */
+  fetch?: typeof fetch;
+}
+
+/** OpenObserve's newline-delimited JSON ingestion endpoint for one stream. */
+export function ingestUrl({
+  url,
+  organization,
+  stream,
+}: Pick<OpenObserveOptions, 'url' | 'organization' | 'stream'>): string {
+  const base = url.replace(/\/+$/, '');
+  return `${base}/api/${encodeURIComponent(organization)}/${encodeURIComponent(stream)}/_multi`;
+}
+
+/**
+ * A pino destination that batches JSON log lines and posts them to
+ * OpenObserve. It runs in the app's own thread, so it survives bundling, and
+ * it never throws: a failed request is reported on stderr and the lines are
+ * dropped, because stdout keeps a full copy of every line.
+ */
+export class OpenObserveStream extends Writable {
+  private readonly endpoint: string;
+  private readonly authorization: string;
+  private readonly batchSize: number;
+  private readonly maxBuffered: number;
+  private readonly post: typeof fetch;
+  private readonly timer: NodeJS.Timeout;
+  private buffer: string[] = [];
+  private sending: Promise<void> = Promise.resolve();
+
+  constructor(options: OpenObserveOptions) {
+    super({ decodeStrings: false });
+    this.endpoint = ingestUrl(options);
+    this.authorization = `Basic ${Buffer.from(`${options.user}:${options.token}`).toString('base64')}`;
+    this.batchSize = options.batchSize ?? 200;
+    this.maxBuffered = options.maxBuffered ?? 10_000;
+    this.post = options.fetch ?? fetch;
+    this.timer = setInterval(() => void this.flush(), options.flushIntervalMs ?? 2_000);
+    // A pending flush must not keep the process alive.
+    this.timer.unref();
+  }
+
+  override _write(
+    chunk: string | Buffer,
+    _encoding: BufferEncoding,
+    callback: (error?: Error | null) => void,
+  ): void {
+    for (const line of chunk.toString().split('\n')) {
+      if (line.trim()) this.buffer.push(line);
+    }
+    if (this.buffer.length > this.maxBuffered) {
+      this.buffer.splice(0, this.buffer.length - this.maxBuffered);
+    }
+    if (this.buffer.length >= this.batchSize) void this.flush();
+    callback();
+  }
+
+  /** Sends everything buffered so far. Requests run one at a time, in order. */
+  flush(): Promise<void> {
+    this.sending = this.sending.then(async () => {
+      while (this.buffer.length > 0) {
+        await this.send(this.buffer.splice(0, this.batchSize));
+      }
+    });
+    return this.sending;
+  }
+
+  /** Stops the timer and sends what is left. Called on shutdown. */
+  async close(): Promise<void> {
+    clearInterval(this.timer);
+    await this.flush();
+  }
+
+  override _final(callback: (error?: Error | null) => void): void {
+    this.close().then(() => callback(), callback);
+  }
+
+  private async send(lines: string[]): Promise<void> {
+    try {
+      const response = await this.post(this.endpoint, {
+        method: 'POST',
+        headers: {
+          authorization: this.authorization,
+          'content-type': 'application/x-ndjson',
+        },
+        body: lines.join('\n'),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        process.stderr.write(
+          `openobserve: ${lines.length} log lines rejected with HTTP ${response.status}\n`,
+        );
+      }
+    } catch (error) {
+      process.stderr.write(
+        `openobserve: ${lines.length} log lines not sent: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+    }
+  }
+}

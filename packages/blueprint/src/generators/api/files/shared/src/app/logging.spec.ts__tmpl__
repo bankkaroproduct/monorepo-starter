@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { REDACTED_PATHS, requestId } from './logging';
+import { REDACTED_PATHS, requestId, requestLogLevel, SERVICE } from './logging';
 
 const response = () => {
   const setHeader = vi.fn();
@@ -31,7 +31,27 @@ describe('REDACTED_PATHS', () => {
         'req.headers.authorization',
         'req.headers.cookie',
         'res.headers["set-cookie"]',
+        'password',
+        '*.password',
       ]),
     );
+  });
+});
+
+describe('requestLogLevel', () => {
+  const req = {} as IncomingMessage;
+  const res = (statusCode: number) => ({ statusCode }) as ServerResponse;
+
+  it('logs server errors as error, client errors as warn, the rest as info', () => {
+    expect(requestLogLevel(req, res(503))).toBe('error');
+    expect(requestLogLevel(req, res(200), new Error('boom'))).toBe('error');
+    expect(requestLogLevel(req, res(404))).toBe('warn');
+    expect(requestLogLevel(req, res(201))).toBe('info');
+  });
+});
+
+describe('SERVICE', () => {
+  it('names this app on every line', () => {
+    expect(SERVICE).toBe('<%= service %>');
   });
 });

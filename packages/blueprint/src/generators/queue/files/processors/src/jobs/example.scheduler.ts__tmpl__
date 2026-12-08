@@ -33,7 +33,8 @@ export class ExampleScheduler implements OnApplicationBootstrap {
       { name: EXAMPLE_JOBS.heartbeat, data: heartbeatJobSchema.parse({}) },
     );
     this.logger.log(
-      `scheduler registered: ${EXAMPLE_SCHEDULERS.heartbeat} (${HEARTBEAT_CRON} UTC)`,
+      { scheduler: EXAMPLE_SCHEDULERS.heartbeat, cron: HEARTBEAT_CRON },
+      'job scheduler registered',
     );
   }
 }

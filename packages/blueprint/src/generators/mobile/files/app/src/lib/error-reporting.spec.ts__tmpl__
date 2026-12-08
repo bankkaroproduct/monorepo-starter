@@ -1,0 +1,19 @@
+import { toLogLine } from './error-reporting';
+
+describe('toLogLine', () => {
+  it('matches the shape of the browser error lines', () => {
+    const line = toLogLine(new TypeError('boom'), { fatal: true });
+    expect(line).toMatchObject({
+      status: 'error',
+      service: 'mobile',
+      message: 'boom',
+      fatal: true,
+      error: { kind: 'TypeError', message: 'boom' },
+    });
+    expect(typeof line['date']).toBe('number');
+  });
+
+  it('wraps a thrown value that is not an Error', () => {
+    expect(toLogLine('nope')).toMatchObject({ message: 'nope' });
+  });
+});

@@ -41,6 +41,41 @@ describe('preset generator', () => {
     expect(agents).toContain('apps/worker');
     expect(agents).toContain('Bare React Native');
     expect(tree.read('pnpm-workspace.yaml', 'utf-8')).toContain('react-native');
+
+    const env = tree.read('.env.example', 'utf-8');
+    expect(env).toContain('OPENOBSERVE_URL=');
+    expect(env).toContain('OPENOBSERVE_ORG=example');
+    expect(env).not.toContain('SENTRY');
+
+    const observability = tree.read('docs/observability.md', 'utf-8') ?? '';
+    for (const expected of [
+      '| `apps/api` | `server` | `api` |',
+      '| `apps/worker` | `server` | `worker` |',
+      '| `apps/mobile` | `_rumlog` | `mobile` |',
+      '`example – production alerts`',
+      '`server crashed`',
+      '`client errors`',
+      'CloudWatch and Zabbix',
+    ]) {
+      expect(observability).toContain(expected);
+    }
+    expect(observability).not.toContain('apps/marketing');
+  });
+
+  it('documents client error reporting only for a marketing-only project', async () => {
+    await presetGenerator(tree, {
+      skipProjects: true,
+      name: 'site',
+      marketing: true,
+    });
+
+    const observability = tree.read('docs/observability.md', 'utf-8') ?? '';
+    expect(observability).toContain(
+      '| `apps/marketing` | `_rumlog` | `marketing` |',
+    );
+    expect(observability).not.toContain('OPENOBSERVE_URL');
+    expect(observability).not.toContain('Logging conventions (server)');
+    expect(observability).not.toContain('`server errors`');
   });
 
   it('omits backend files for a marketing-only project', async () => {

@@ -134,7 +134,7 @@ export async function marketingGenerator(
     'next',
     'react',
     'react-dom',
-    '@sentry/nextjs',
+    '@openobserve/browser-logs',
     ...(hasApi ? ['@tanstack/react-query'] : []),
   ]);
   // A project with a single tsconfig.json references the other project's directory

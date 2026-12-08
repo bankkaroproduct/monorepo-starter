@@ -1,14 +1,13 @@
 import { useEffect } from 'react';
 import { Link, useRouteError } from 'react-router';
-import * as Sentry from '@sentry/react';
+import { reportError } from '../instrument';
 
 /** Shown when a route fails to load or throws while rendering. */
 export function RouteError() {
   const error = useRouteError();
 
   useEffect(() => {
-    // A no-op when Sentry has no DSN (see ../instrument.ts).
-    Sentry.captureException(error);
+    reportError(error, { boundary: 'route' });
   }, [error]);
 
   return (

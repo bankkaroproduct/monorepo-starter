@@ -27,13 +27,12 @@ export const serverVersions: Record<string, string> = {
   'class-transformer': '0.5.1',
   zod: '4.6.7',
 
-  // HTTP hardening, logging, errors
+  // HTTP hardening and logging (shipped to OpenObserve, docs/observability.md)
   helmet: '8.3.0',
   'nestjs-pino': '5.3.2',
   pino: '10.4.0',
   'pino-http': '11.0.0',
   'pino-pretty': '13.2.0',
-  '@sentry/nestjs': '11.23.0',
 
   // Data
   typeorm: '1.1.4',

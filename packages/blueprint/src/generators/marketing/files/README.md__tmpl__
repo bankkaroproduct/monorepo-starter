@@ -9,7 +9,7 @@ The public, search-indexed site: Next.js with the App Router.
 | Styling  | Tailwind, configured in CSS, through `@tailwindcss/postcss`. `src/app/globals.css` imports the design system's stylesheet |
 | UI       | Components and icons come from `<%= designSystem %>` only                                             |
 <% if (hasApi) { %>| API      | TanStack Query through the hooks generated in `<%= apiClient %>` (`src/app/providers.tsx`)             |
-<% } %>| Errors   | Sentry in the browser, when `NEXT_PUBLIC_SENTRY_DSN` is set (`src/instrumentation-client.ts`)          |
+<% } %>| Errors   | OpenObserve browser logs, when `NEXT_PUBLIC_OPENOBSERVE_CLIENT_TOKEN` is set (`src/instrumentation-client.ts`); see `docs/observability.md` |
 | Tests    | Vitest, jsdom, Testing Library (`specs/`)                                                             |
 
 ## Run
@@ -27,4 +27,4 @@ Copy `.env.example` to `.env.local` to change the defaults. Set `NEXT_PUBLIC_SIT
 
 - The design system is read as TypeScript source through the alias in `next.config.js`, so component edits show up without a build.
 <% if (hasApi) { %>- `<%= apiClient %>` is read from its built output (`dist`). `pnpm nx dev marketing` and `pnpm nx build marketing` build it first; after `pnpm api-client:generate`, restart the dev server.
-<% } %>- Sentry is initialised in the browser only. Server-side reporting and source map upload (`withSentryConfig`) depend on where the site is hosted, which is not decided yet.
+<% } %>- Errors are reported from the browser only. Server-side rendering errors are logged by the Node process (stdout); shipping them depends on where the site is hosted, which is not decided yet.
